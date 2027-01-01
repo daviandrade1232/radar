@@ -6,9 +6,9 @@
 
   const ROUTES = ['radar', 'nichos', 'salvos'];
   const ROUTE_TITLES = {
-    radar: 'Radar',
-    nichos: 'Nichos — Radar',
-    salvos: 'Salvos — Radar',
+    radar: 'Spectrefinder',
+    nichos: 'Nichos — Spectrefinder',
+    salvos: 'Salvos — Spectrefinder',
   };
   const ROUTE_HASH = {
     radar: '#/radar',
@@ -119,7 +119,7 @@
     box.setAttribute('role', 'alert');
 
     const title = document.createElement('h2');
-    title.textContent = 'Não foi possível carregar os dados do Radar.';
+    title.textContent = 'Não foi possível carregar os dados do Spectrefinder.';
 
     const text = document.createElement('p');
     text.appendChild(document.createTextNode('Verifique se '));
@@ -169,15 +169,23 @@
   function renderStatus() {
     if (!updatedStatus) return;
     const generatedMs = Date.parse(data.meta.generatedAt);
-    updatedStatus.classList.remove('is-stale');
+    updatedStatus.classList.remove('is-stale', 'is-single');
     if (!Number.isFinite(generatedMs)) {
       updatedStatus.textContent = 'Atualização indisponível';
-      updatedStatus.classList.add('is-stale');
+      updatedStatus.classList.add('is-stale', 'is-single');
       updatedStatus.title = 'Dados com mais de 36 h — o robô diário pode não ter rodado';
       return;
     }
-    updatedStatus.textContent =
-      'Atualizado em ' + statusFormatter.format(new Date(generatedMs));
+    // Prefixo e data em spans separados: no mobile o status vira um bloco de duas linhas.
+    updatedStatus.textContent = '';
+    const prefix = document.createElement('span');
+    prefix.className = 'updated-prefix';
+    prefix.textContent = 'Atualizado em\u00a0';
+    const time = document.createElement('span');
+    time.className = 'updated-time';
+    time.textContent = statusFormatter.format(new Date(generatedMs));
+    updatedStatus.appendChild(prefix);
+    updatedStatus.appendChild(time);
     if (Date.now() - generatedMs > STALE_AFTER_MS) {
       updatedStatus.classList.add('is-stale');
       updatedStatus.title = 'Dados com mais de 36 h — o robô diário pode não ter rodado';
@@ -201,8 +209,6 @@
   const sortEl = document.getElementById('sort-select');
   const savedBadgeEl = document.getElementById('saved-count');
   const feedCountEl = document.getElementById('feed-count');
-  const tickerEl = document.getElementById('signal-ticker');
-  const signalTrackEl = document.getElementById('signal-track');
   const scopeCanvas = document.getElementById('radar-canvas');
   const scopePeakEl = document.getElementById('scope-peak');
 
@@ -610,47 +616,6 @@
       }
     }
     if (scopeController) scopeController.refresh();
-  }
-
-  // ---- Barra de sinal --------------------------------------------------------
-
-  function renderTicker() {
-    if (!tickerEl || !signalTrackEl) return;
-    const withOutlier = topSignals(6).filter(function (video) {
-      return video.outlier >= 3;
-    });
-    const list = withOutlier.length ? withOutlier : topSignals(5);
-    signalTrackEl.textContent = '';
-    if (!list.length) {
-      tickerEl.hidden = true;
-      return;
-    }
-    tickerEl.hidden = false;
-
-    const group = document.createElement('div');
-    group.className = 'signal-group';
-    list.forEach(function (video) {
-      const item = document.createElement('span');
-      item.className = 'signal-item';
-
-      const multiple = document.createElement('span');
-      multiple.className = 'signal-x is-' + RadarCore.outlierTier(video.outlier);
-      multiple.textContent = formatOutlier(video.outlier);
-
-      const title = document.createElement('span');
-      title.className = 'signal-title';
-      title.textContent = video.title == null ? '' : String(video.title);
-
-      const channel = document.createElement('span');
-      channel.className = 'signal-channel';
-      channel.textContent = video.channelTitle == null ? '' : String(video.channelTitle);
-
-      item.appendChild(multiple);
-      item.appendChild(title);
-      item.appendChild(channel);
-      group.appendChild(item);
-    });
-    signalTrackEl.appendChild(group);
   }
 
   // ---- Chips de nicho --------------------------------------------------------
@@ -1076,7 +1041,6 @@
     renderStats();
     renderChips();
     renderScope();
-    renderTicker();
     renderFeed({ animate: true });
     updateClearFilters();
   }
@@ -1088,8 +1052,303 @@
     if (outlierEl) outlierEl.value = String(state.filters.minOutlier);
     if (subsEl) subsEl.value = state.filters.maxSubs == null ? '' : String(state.filters.maxSubs);
     if (sortEl) sortEl.value = state.filters.sort;
+    syncCustomSelects();
     updateClearFilters();
   }
+
+  // ---- Selects customizados (listbox acessível) ------------------------------
+  // Os <select> nativos continuam no DOM (ocultos) como fonte de valor para os
+  // handlers existentes; a interface usa um combobox + listbox próprio, no
+  // padrão select-only combobox (WAI-ARIA APG), com teclado e typeahead.
+
+  const selectRegistry = new Map();
+  let openSelectApi = null;
+
+  function foldText(value) {
+    return String(value == null ? '' : value)
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase();
+  }
+
+  function enhanceSelect(select) {
+    if (!select || selectRegistry.has(select)) return null;
+    const field = select.closest('.field');
+    const label = field ? field.querySelector('label') : null;
+    const baseId = select.id || 'select-' + selectRegistry.size;
+    const triggerId = baseId + '-trigger';
+    const valueId = baseId + '-value';
+    const listId = baseId + '-listbox';
+
+    if (label) {
+      if (!label.id) label.id = baseId + '-label';
+      label.htmlFor = triggerId;
+    }
+
+    const wrap = document.createElement('div');
+    wrap.className = 'select';
+    select.parentNode.insertBefore(wrap, select);
+    select.hidden = true;
+    select.tabIndex = -1;
+    wrap.appendChild(select);
+
+    const trigger = document.createElement('button');
+    trigger.type = 'button';
+    trigger.className = 'select-trigger';
+    trigger.id = triggerId;
+    trigger.setAttribute('role', 'combobox');
+    trigger.setAttribute('aria-haspopup', 'listbox');
+    trigger.setAttribute('aria-expanded', 'false');
+    trigger.setAttribute('aria-controls', listId);
+    trigger.setAttribute('aria-labelledby', (label ? label.id + ' ' : '') + valueId);
+
+    const valueEl = document.createElement('span');
+    valueEl.className = 'select-value';
+    valueEl.id = valueId;
+
+    const chevron = document.createElementNS(SVG_NS, 'svg');
+    chevron.setAttribute('class', 'select-chevron');
+    chevron.setAttribute('viewBox', '0 0 12 8');
+    chevron.setAttribute('width', '12');
+    chevron.setAttribute('height', '8');
+    chevron.setAttribute('aria-hidden', 'true');
+    chevron.setAttribute('focusable', 'false');
+    const chevronPath = document.createElementNS(SVG_NS, 'path');
+    chevronPath.setAttribute('d', 'M1 1.5 6 6.5 11 1.5');
+    chevronPath.setAttribute('fill', 'none');
+    chevronPath.setAttribute('stroke', 'currentColor');
+    chevronPath.setAttribute('stroke-width', '1.6');
+    chevronPath.setAttribute('stroke-linecap', 'round');
+    chevronPath.setAttribute('stroke-linejoin', 'round');
+    chevron.appendChild(chevronPath);
+
+    trigger.appendChild(valueEl);
+    trigger.appendChild(chevron);
+
+    const menu = document.createElement('ul');
+    menu.className = 'select-menu';
+    menu.id = listId;
+    menu.setAttribute('role', 'listbox');
+    menu.setAttribute('tabindex', '-1');
+    if (label) menu.setAttribute('aria-labelledby', label.id);
+
+    const optionEls = [];
+    const optionText = [];
+    Array.prototype.forEach.call(select.options, function (option, index) {
+      const item = document.createElement('li');
+      item.className = 'select-option';
+      item.id = baseId + '-option-' + index;
+      item.setAttribute('role', 'option');
+      item.setAttribute('data-value', option.value);
+      item.setAttribute('aria-selected', option.selected ? 'true' : 'false');
+      item.textContent = option.textContent;
+      item.addEventListener('click', function (event) {
+        event.preventDefault();
+        event.stopPropagation();
+        choose(index, true);
+      });
+      menu.appendChild(item);
+      optionEls.push(item);
+      optionText.push(foldText(option.textContent));
+    });
+
+    wrap.appendChild(trigger);
+    wrap.appendChild(menu);
+
+    let isOpen = false;
+    let activeIndex = -1;
+    let typeBuffer = '';
+    let typeTimer = 0;
+
+    function sync() {
+      const selectedIndex = select.selectedIndex >= 0 ? select.selectedIndex : 0;
+      const selected = optionEls[selectedIndex];
+      valueEl.textContent = selected ? selected.textContent : '';
+      optionEls.forEach(function (item, index) {
+        item.setAttribute('aria-selected', index === selectedIndex ? 'true' : 'false');
+      });
+    }
+
+    function setActive(index) {
+      if (!optionEls.length) return;
+      const next = Math.max(0, Math.min(optionEls.length - 1, index));
+      activeIndex = next;
+      optionEls.forEach(function (item, i) {
+        item.classList.toggle('is-active', i === next);
+      });
+      trigger.setAttribute('aria-activedescendant', optionEls[next].id);
+      const menuRect = menu.getBoundingClientRect();
+      const itemRect = optionEls[next].getBoundingClientRect();
+      if (itemRect.top < menuRect.top) menu.scrollTop -= menuRect.top - itemRect.top;
+      else if (itemRect.bottom > menuRect.bottom) menu.scrollTop += itemRect.bottom - menuRect.bottom;
+    }
+
+    function open(mode, startAtLast) {
+      if (isOpen) return;
+      if (openSelectApi && openSelectApi !== api) openSelectApi.close();
+      isOpen = true;
+      wrap.classList.add('is-open');
+      wrap.classList.toggle('is-instant', mode !== 'pointer');
+      trigger.setAttribute('aria-expanded', 'true');
+      wrap.classList.remove('is-up');
+      const rect = trigger.getBoundingClientRect();
+      const menuHeight = menu.getBoundingClientRect().height;
+      const spaceBelow = window.innerHeight - rect.bottom;
+      const spaceAbove = rect.top;
+      if (spaceBelow < menuHeight + 16 && spaceAbove > spaceBelow) {
+        wrap.classList.add('is-up');
+      }
+      const selectedIndex = select.selectedIndex >= 0 ? select.selectedIndex : 0;
+      setActive(startAtLast ? optionEls.length - 1 : selectedIndex);
+      openSelectApi = api;
+    }
+
+    function close(refocus) {
+      if (!isOpen) return;
+      isOpen = false;
+      wrap.classList.remove('is-open', 'is-instant', 'is-up');
+      trigger.setAttribute('aria-expanded', 'false');
+      trigger.removeAttribute('aria-activedescendant');
+      optionEls.forEach(function (item) {
+        item.classList.remove('is-active');
+      });
+      activeIndex = -1;
+      typeBuffer = '';
+      if (openSelectApi === api) openSelectApi = null;
+      if (refocus) trigger.focus({ preventScroll: true });
+    }
+
+    function choose(index, refocus) {
+      const option = select.options[index];
+      if (!option) return;
+      const changed = select.selectedIndex !== index;
+      if (changed) select.selectedIndex = index;
+      sync();
+      close(Boolean(refocus));
+      if (changed) {
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+    }
+
+    const api = {
+      wrap: wrap,
+      menu: menu,
+      sync: sync,
+      close: function () {
+        close(false);
+      },
+    };
+
+    trigger.addEventListener('click', function (event) {
+      if (event.detail === 0) return; // ativação por teclado é tratada no keydown
+      if (isOpen) close(false);
+      else open('pointer', false);
+    });
+
+    trigger.addEventListener('keydown', function (event) {
+      const key = event.key;
+      if (key === 'ArrowDown' || key === 'ArrowUp') {
+        event.preventDefault();
+        if (!isOpen) open('keyboard', key === 'ArrowUp');
+        else setActive(activeIndex + (key === 'ArrowDown' ? 1 : -1));
+        return;
+      }
+      if (key === 'Home' || key === 'End') {
+        if (!isOpen) return;
+        event.preventDefault();
+        setActive(key === 'Home' ? 0 : optionEls.length - 1);
+        return;
+      }
+      if (key === 'Enter' || key === ' ') {
+        event.preventDefault();
+        if (!isOpen) open('keyboard', false);
+        else if (activeIndex >= 0) choose(activeIndex, true);
+        return;
+      }
+      if (key === 'Escape') {
+        if (!isOpen) return;
+        event.preventDefault();
+        event.stopPropagation();
+        close(true);
+        return;
+      }
+      if (key === 'Tab') {
+        if (isOpen) close(false);
+        return;
+      }
+      if (key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
+        const char = key.toLowerCase();
+        typeBuffer += char;
+        window.clearTimeout(typeTimer);
+        typeTimer = window.setTimeout(function () {
+          typeBuffer = '';
+        }, 600);
+        // Tecla repetida cicla pelas opções que começam com a letra.
+        const repeated =
+          typeBuffer.length > 1 &&
+          typeBuffer.split('').every(function (ch) {
+            return ch === typeBuffer.charAt(0);
+          });
+        const query = foldText(repeated ? char : typeBuffer);
+        if (!query) return;
+        let start = (select.selectedIndex >= 0 ? select.selectedIndex : 0) + 1;
+        if (isOpen && activeIndex >= 0) {
+          if (!repeated && typeBuffer.length > 1 && optionText[activeIndex].indexOf(query) === 0) {
+            // Continuou digitando a mesma palavra: a opção ativa já serve.
+            setActive(activeIndex);
+            return;
+          }
+          start = activeIndex + 1;
+        }
+        let match = -1;
+        for (let step = 0; step < optionEls.length; step++) {
+          const index = (start + step) % optionEls.length;
+          if (optionText[index].indexOf(query) === 0) {
+            match = index;
+            break;
+          }
+        }
+        if (match !== -1) {
+          if (!isOpen) open('keyboard', false);
+          setActive(match);
+        }
+      }
+    });
+
+    // Mantém o foco no gatilho ao escolher uma opção com o ponteiro.
+    menu.addEventListener('mousedown', function (event) {
+      event.preventDefault();
+    });
+
+    sync();
+    selectRegistry.set(select, api);
+    return api;
+  }
+
+  function syncCustomSelects() {
+    selectRegistry.forEach(function (api) {
+      api.sync();
+    });
+  }
+
+  document.addEventListener('pointerdown', function (event) {
+    if (openSelectApi && !openSelectApi.wrap.contains(event.target)) openSelectApi.close();
+  });
+
+  window.addEventListener('resize', function () {
+    if (openSelectApi) openSelectApi.close();
+  });
+
+  window.addEventListener(
+    'scroll',
+    function (event) {
+      if (!openSelectApi) return;
+      const target = event.target;
+      if (target && target.nodeType === 1 && openSelectApi.menu.contains(target)) return;
+      openSelectApi.close();
+    },
+    true
+  );
 
   function clearFilters() {
     state.filters = Object.assign({}, defaultFilters, { niches: [] });
@@ -1262,7 +1521,6 @@
     renderStats();
     renderChips();
     renderScope();
-    renderTicker();
     renderFeed({ animate: true });
     updateClearFilters();
     updateRestoreHidden();
@@ -1568,6 +1826,7 @@
 
   renderStatus();
   hydrateState();
+  [formatEl, periodEl, outlierEl, subsEl, sortEl].forEach(enhanceSelect);
   bindRadarControls();
   bindSavedControls();
   syncFilterControls();

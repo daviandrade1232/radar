@@ -1,10 +1,15 @@
-# Radar — Design System
+# Spectrefinder — Design System
 
-Identidade visual do Radar: **Estação de Escuta**. A metáfora é uma mesa de escuta de
-madrugada: fundo quase-preto **quente** (marrom-carvão), grão fino, tipografia editorial
-(Bricolage Grotesque) para títulos e números, Hanken Grotesk para leitura e JetBrains Mono
-para dados e rótulos. Um único sinal verde-fósforo (`--accent`) marca o que está ativo ou
-quente; âmbar e laranja ficam reservados para a intensidade dos outliers.
+Identidade visual do **Spectrefinder** (o projeto segue no repositório `radar`): **Estação de
+Escuta**. A metáfora é uma mesa de escuta de madrugada: fundo quase-preto **quente**
+(marrom-carvão), grão fino, tipografia editorial (Bricolage Grotesque) para títulos e números,
+Hanken Grotesk para leitura e JetBrains Mono para dados e rótulos. Um único sinal verde-fósforo
+(`--accent`) marca o que está ativo ou quente; âmbar e laranja ficam reservados para a
+intensidade dos outliers.
+
+A marca é um **escopo de radar** (disco escuro, anéis concêntricos, varredura lime e blips
+laranja com halo) acompanhado do wordmark **Spectrefinder** em Bricolage 800; o mesmo desenho
+aparece no favicon (`assets/favicon.svg`).
 
 O momento visual proprietário é o **escopo do radar** no herói: um canvas com anéis, limbo
 graduado, varredura em leque e blips em espiral de girassol gerados a partir dos maiores
@@ -40,8 +45,8 @@ Regras de cor:
 
 - O accent é reservado para estado ativo, foco, ação primária, varredura/sinal do radar e o
   número de outliers nas estatísticas. Não é usado como preenchimento decorativo de fundo.
-- Cores de tier ficam restritas a badges de outlier, pico de sinal, itens da barra de sinal,
-  medidor/blips do radar e aviso de status desatualizado.
+- Cores de tier ficam restritas a badges de outlier, pico de sinal, medidor/blips do radar e
+  aviso de status desatualizado.
 - Texto sobre `--accent`, `--tier-strong` ou `--tier-explosive` é sempre `--accent-ink`.
 - O ambiente de fundo usa dois brilhos radiais quentes de baixa opacidade e um grão SVG
   embutido em `body::before` (fixo, sem `mix-blend-mode`), para textura sem custo de scroll.
@@ -60,7 +65,7 @@ Três famílias via Google Fonts com `display=swap`, fallbacks locais para uso o
   sans-serif`): leitura, títulos de card, botões, campos, chips, tags.
 - **Dados — JetBrains Mono** (`wght 400..600`; fallback `ui-monospace, SFMono-Regular, Menlo,
   Consolas, monospace`): rótulos de campo e estatística, contadores, métricas dos cards,
-  duração, badges, barra de sinal, `feed-count`, status de atualização e rodapé.
+  duração, badges, `feed-count`, status de atualização e rodapé.
 
 | Papel | Tamanho / peso | Detalhes |
 | --- | --- | --- |
@@ -143,24 +148,41 @@ o resto**. Curvas: `--ease-out: cubic-bezier(0.16, 1, 0.3, 1)` (chegadas confian
 - Entradas de boot desligadas (conteúdo já visível); troca de view vira `fade-in` de 200 ms;
   `.card-enter` vira `card-fade` de 200 ms sem stagger nem desfoque.
 - Hover não desloca nem escala (transform removido); transições viram opacidade/cor de 120 ms.
+- Menu de select abre sem translate/scale e sem transição; chevron muda de estado sem girar
+  animado.
 
 ## Componentes
 
 - **Header** (sticky ≥ 680 px; estático no mobile): fundo translúcido com blur, marca com
-  ícone de radar animado + nome em Bricolage + subtítulo mono "estação de escuta" (oculto
-  < 900 px), abas em pílula dentro de um trilho (ativa em accent), status de atualização em
-  mono com ponto estático (âmbar + selo "desatualizado" se > 36 h).
-- **Barra de sinal** (`#signal-ticker`): faixa estática (sem marquee) logo abaixo do header com
-  os 6 maiores outliers (≥ 3×): rótulo "SINAL" com ponto accent, múltiplo colorido pelo tier,
-  título e canal. Rolagem horizontal nativa (scrollbar oculta) com fade à direita; `hidden`
-  quando não há dados.
-- **Herói**: título grande com trecho em accent + lede; à direita (≥ 900 px) o escopo do radar
-  (320 px; 200 px no mobile) com legenda "Pico de sinal" sobreposta.
+  ícone de radar animado (blips laranja + varredura) + wordmark **Spectrefinder** em Bricolage
+  800 + subtítulo mono "estação de escuta" (visível ≥ 1024 px), abas em pílula dentro de um
+  trilho (ativa em accent), status de atualização em mono com ponto estático (âmbar + selo
+  "desatualizado" se > 36 h). O status é montado em dois spans (`.updated-prefix` +
+  `.updated-time`): em < 900 px vira um bloco de duas linhas à direita da marca ("Atualizado
+  em" / data) e em ≤ 374 px mostra só o ponto + data; o wordmark reduz para 20 px (< 900 px)
+  e 16 px (≤ 374 px) para nunca quebrar o header.
+- **Hero**: título grande com trecho em accent + lede; à direita (≥ 900 px) o escopo do radar
+  (320 px; 200 px no mobile) com legenda "Pico de sinal" sobreposta. Não há mais barra de
+  sinal/ticker entre o header e o herói.
 - **Estatísticas** (`#radar-stats`): grade 2×2 (4 colunas ≥ 1024 px) de células com borda de
   1 px compartilhada, valor em Bricolage e rótulo mono caixa-alta; "Outliers 3×+" em accent.
 - **Console**: painel único (borda + raio 20 px) com chips de nicho (pílula + contador mono;
-  ativa em accent) e a linha de filtros (busca com ícone, 5 selects, "Limpar filtros"
-  quando há filtro ativo). No mobile os chips rolam horizontalmente dentro do painel.
+  ativa em accent) e a linha de filtros (busca com ícone, 5 selects customizados, "Limpar
+  filtros" quando há filtro ativo). No mobile os chips rolam horizontalmente dentro do painel.
+- **Select customizado**: cada `<select>` nativo permanece no DOM (oculto e sem tab stop) como
+  fonte de valor para os handlers existentes; o JS (`enhanceSelect`) constrói ao lado um
+  `.select` com gatilho `role="combobox"` (`.select-trigger`: espelha o campo de 42/44 px,
+  valor em `.select-value`, chevron que gira 180° e fica accent quando aberto) e um
+  `.select-menu` `role="listbox"` flutuante (`--surface-2`, borda `--border-strong`, raio
+  14 px, sombra profunda, z-index 60, `width: max-content` com mínimo igual ao gatilho).
+  Opções `.select-option` (36 px; 44 px no mobile) com hover/`.is-active` em `--surface-3`;
+  a selecionada fica em `--accent` com peso 600 e um check em máscara SVG (`::after`). O menu
+  abre para baixo ou, se não houver espaço, para cima (`.is-up`), fecha ao clicar fora, ao
+  rolar a página, ao redimensionar ou com Escape. Teclado (padrão select-only combobox):
+  Enter/Espaço/↓/↑ abrem (instantâneo, sem animação), ↑/↓/Home/End movem a opção ativa via
+  `aria-activedescendant`, Enter/Espaço escolhem, Escape fecha sem alterar, Tab fecha, digitar
+  faz typeahead por prefixo (letra repetida cicla). O rótulo do campo passa a apontar para o
+  gatilho (`aria-labelledby` = label + valor) e o `<label>` ganha `id`.
 - **Feed**: cabeçalho `#feed-count` em mono ("Mostrando 48 de 359 sinais"); grade de 1/2/3/4
   colunas (0/640/1024/1400 px).
 - **Card de vídeo**: `.spotlight` + thumbnail 16:9 com scrim em gradiente, badge de outlier
@@ -181,8 +203,13 @@ o resto**. Curvas: `--ease-out: cubic-bezier(0.16, 1, 0.3, 1)` (chegadas confian
 - Foco sempre visível: `outline: 2px solid var(--accent); outline-offset: 2px` em
   `:focus-visible` (inclusive dentro de cards e campos).
 - Alvos de toque ≥ 44 px em `max-width: 639px`: abas, chips, botões (primário, ghost, ícone,
-  "Carregar mais", "Ver no Radar", "Limpar filtros"), campos de busca e selects, marca e
-  skip-link (44 px de altura).
+  "Carregar mais", "Ver no Radar", "Limpar filtros"), campos de busca, gatilhos e opções de
+  select (44 px), marca e skip-link (44 px de altura).
+- Selects customizados seguem o padrão select-only combobox da WAI-ARIA APG: gatilho
+  `role="combobox"` com `aria-haspopup="listbox"`, `aria-expanded`, `aria-controls` e
+  `aria-activedescendant`; menu `role="listbox"` com opções `role="option"` e `aria-selected`;
+  nome acessível do gatilho = `<label>` + valor atual (`aria-labelledby`). O `<select>` nativo
+  fica oculto (`hidden`) como fonte de valor e dispara `change` para os handlers existentes.
 - Contraste: corpo/rótulos ≥ 4,5:1 (texto principal ~15:1; `--text-muted` ~7:1 sobre
   `--surface-1`; `--text-faint` ~5,4:1); bordas de controles ≥ 3:1 (`--control-border`).
 - Região viva `#live-region` (sr-only) anuncia salvar/remover, ocultar e restaurar; status de

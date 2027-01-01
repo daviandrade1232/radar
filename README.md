@@ -1,8 +1,8 @@
-# Radar
+# Spectrefinder (Radar)
 
-O **Radar** é um painel estático que caça vídeos em alta (outliers) em 13 nichos dark/faceless no YouTube dos EUA, em inglês. Todos os dias, um pipeline em Node.js consulta a YouTube Data API v3, calcula o quanto cada vídeo performou acima do normal do próprio canal e grava o resultado em `data/radar-data.js`. O site (HTML/CSS/JS puro, tema escuro, 100% em pt-BR) lê esse arquivo e mostra as abas **Radar**, **Nichos** e **Salvos** — sem build, sem framework e sem custo.
+O **Spectrefinder** (nome novo do projeto, que segue no repositório `radar`) é um painel estático que caça vídeos em alta (outliers) em 13 nichos dark/faceless no YouTube dos EUA, em inglês. Todos os dias, um pipeline em Node.js consulta a YouTube Data API v3, calcula o quanto cada vídeo performou acima do normal do próprio canal e grava o resultado em `data/radar-data.js`. O site (HTML/CSS/JS puro, tema escuro, 100% em pt-BR) lê esse arquivo e mostra as abas **Radar**, **Nichos** e **Salvos** — sem build, sem framework e sem custo.
 
-> Uso pessoal. O Radar apenas organiza dados públicos da YouTube Data API v3 (títulos, canais, visualizações, curtidas, comentários e metadados públicos); não baixa vídeos nem interfere em anúncios ou direitos autorais. Respeite os Termos de Serviço do YouTube.
+> Uso pessoal. O Spectrefinder apenas organiza dados públicos da YouTube Data API v3 (títulos, canais, visualizações, curtidas, comentários e metadados públicos); não baixa vídeos nem interfere em anúncios ou direitos autorais. Respeite os Termos de Serviço do YouTube.
 
 ## Estrutura de pastas
 
