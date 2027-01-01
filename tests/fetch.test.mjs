@@ -11,6 +11,7 @@ const HISTORY = {
   name: 'História',
   description: 'h',
   longQueries: ['history doc'],
+  mediumQueries: ['history doc medium'],
   shortQueries: ['history shorts'],
 };
 
@@ -19,29 +20,36 @@ const SPACE = {
   name: 'Espaço',
   description: 's',
   longQueries: ['space doc'],
+  mediumQueries: ['space doc medium'],
   shortQueries: ['space shorts'],
 };
 
-function video(id, channelId, { daysAgo, views, duration }) {
+function video(id, channelId, { daysAgo, views, duration, title, audioLanguage, defaultLanguage }) {
+  const snippet = {
+    title: title ?? `Vídeo ${id}`,
+    channelId,
+    channelTitle: `Canal ${channelId}`,
+    publishedAt: iso(daysAgo),
+  };
+  if (audioLanguage) snippet.defaultAudioLanguage = audioLanguage;
+  if (defaultLanguage) snippet.defaultLanguage = defaultLanguage;
   return {
     id,
-    snippet: {
-      title: `Vídeo ${id}`,
-      channelId,
-      channelTitle: `Canal ${channelId}`,
-      publishedAt: iso(daysAgo),
-    },
+    snippet,
     statistics: { viewCount: String(views), likeCount: '1200', commentCount: '45' },
     contentDetails: { duration },
   };
 }
 
-function channel(id, { subs, uploads }) {
+function channel(id, { subs, uploads, country }) {
+  const snippet = { title: `Canal ${id}` };
+  if (country) snippet.country = country;
+  const contentDetails = uploads ? { relatedPlaylists: { uploads } } : {};
   return {
     id,
-    snippet: { title: `Canal ${id}` },
+    snippet,
     statistics: { subscriberCount: String(subs) },
-    contentDetails: { relatedPlaylists: { uploads } },
+    contentDetails,
   };
 }
 
@@ -74,8 +82,10 @@ function fixtureTwoNiches() {
   return {
     searchResults: {
       'history doc': ['v1', 'v2'],
+      'history doc medium': [],
       'history shorts': ['v3'],
       'space doc': ['v4', 'v1'],
+      'space doc medium': [],
       'space shorts': [],
     },
     videos: {
@@ -112,7 +122,7 @@ function fixtureTwoNiches() {
   };
 }
 
-test('pipeline completo com 2 nichos: outliers, nichos mesclados, totais e cota 410', async () => {
+test('pipeline completo com 2 nichos: outliers, nichos mesclados, totais e cota 610', async () => {
   const fetchFn = fakeFetch(fixtureTwoNiches());
   const { data, quotaUsed, partial } = await runPipeline({
     apiKey: 'K',
@@ -123,9 +133,9 @@ test('pipeline completo com 2 nichos: outliers, nichos mesclados, totais e cota 
   });
 
   assert.equal(partial, false);
-  assert.equal(quotaUsed, 410);
+  assert.equal(quotaUsed, 610);
   assert.equal(data.meta.generatedAt, '2026-12-31T12:00:00.000Z');
-  assert.equal(data.meta.quotaUsed, 410);
+  assert.equal(data.meta.quotaUsed, 610);
   assert.deepEqual(data.videos.map((v) => v.id), ['v1', 'v3', 'v4']);
 
   const [v1, v3, v4] = data.videos;
@@ -156,15 +166,18 @@ test('pipeline completo com 2 nichos: outliers, nichos mesclados, totais e cota 
   const searchCalls = fetchFn.calls.filter((u) => u.pathname.endsWith('/search'));
   assert.deepEqual(
     searchCalls.map((u) => u.searchParams.get('q')),
-    ['history doc', 'history shorts', 'space doc', 'space shorts'],
+    ['history doc', 'history doc medium', 'history shorts', 'space doc', 'space doc medium', 'space shorts'],
+  );
+  assert.deepEqual(
+    searchCalls.map((u) => u.searchParams.get('videoDuration')),
+    ['long', 'medium', 'short', 'long', 'medium', 'short'],
   );
   assert.equal(searchCalls[0].searchParams.get('publishedAfter'), new Date(NOW - 30 * DAY).toISOString());
-  assert.equal(searchCalls[0].searchParams.get('videoDuration'), 'long');
-  assert.equal(searchCalls[1].searchParams.get('publishedAfter'), new Date(NOW - 7 * DAY).toISOString());
-  assert.equal(searchCalls[1].searchParams.get('videoDuration'), 'short');
+  assert.equal(searchCalls[2].searchParams.get('publishedAfter'), new Date(NOW - 7 * DAY).toISOString());
+  assert.equal(searchCalls[1].searchParams.get('publishedAfter'), new Date(NOW - 30 * DAY).toISOString());
 });
 
-test('canal semente: uploads recentes viram candidatos e entram no feed; cota 203', async () => {
+test('canal semente: uploads recentes viram candidatos e entram no feed; cota 303', async () => {
   const fetchFn = fakeFetch({
     searchResults: {},
     channels: { C5: channel('C5', { subs: 5000, uploads: 'UU5' }) },
@@ -186,7 +199,7 @@ test('canal semente: uploads recentes viram candidatos e entram no feed; cota 20
   });
 
   assert.equal(partial, false);
-  assert.equal(quotaUsed, 203);
+  assert.equal(quotaUsed, 303);
   assert.equal(data.meta.totals.videos, 1);
   assert.equal(data.videos.length, 1);
 
@@ -197,6 +210,64 @@ test('canal semente: uploads recentes viram candidatos e entram no feed; cota 20
   assert.deepEqual(s1.niches, ['history']);
   assert.equal(s1.channelSubs, 5000);
   assert.deepEqual(data.meta.totals, { videos: 1, outliers3x: 1, channels: 1, niches: 1 });
+});
+
+test('filtra idioma/região, termos bloqueados e piso de audiência', async () => {
+  const niche = {
+    id: 'space',
+    name: 'Espaço',
+    description: 's',
+    longQueries: ['space doc'],
+    shortQueries: [],
+  };
+  const fetchFn = fakeFetch({
+    searchResults: {
+      'space doc': ['ok', 'hindi', 'hinglish', 'blocked', 'spanish', 'audioHindi', 'lowCountry', 'lowSubs', 'lowViews'],
+    },
+    videos: {
+      ok: video('ok', 'Cok', { daysAgo: 5, views: 500000, duration: 'PT10M', title: 'Space Documentary Special' }),
+      hindi: video('hindi', 'Cx', { daysAgo: 5, views: 500000, duration: 'PT10M', title: 'अंतरिक्ष की रहस्यमयी बातें' }),
+      hinglish: video('hinglish', 'Cx', { daysAgo: 5, views: 500000, duration: 'PT10M', title: 'Raat Ko Darwaza Mat Kholna! Kahani' }),
+      blocked: video('blocked', 'Cx', { daysAgo: 5, views: 500000, duration: 'PT10M', title: 'My Roblox Story' }),
+      spanish: video('spanish', 'Cx', { daysAgo: 5, views: 500000, duration: 'PT10M', title: 'Como SOBREVIVIR a una BOMBA NUCLEAR' }),
+      audioHindi: video('audioHindi', 'Cx', { daysAgo: 5, views: 500000, duration: 'PT10M', audioLanguage: 'hi' }),
+      lowCountry: video('lowCountry', 'ClowCountry', { daysAgo: 5, views: 500000, duration: 'PT10M', title: 'Space Documentary' }),
+      lowSubs: video('lowSubs', 'ClowSubs', { daysAgo: 5, views: 500000, duration: 'PT10M', title: 'Space Story' }),
+      lowViews: video('lowViews', 'ClowViews', { daysAgo: 5, views: 24999, duration: 'PT10M', title: 'Space Facts' }),
+      uok1: video('uok1', 'Cok', { daysAgo: 10, views: 100000, duration: 'PT10M' }),
+      uok2: video('uok2', 'Cok', { daysAgo: 11, views: 100000, duration: 'PT10M' }),
+      uok3: video('uok3', 'Cok', { daysAgo: 12, views: 100000, duration: 'PT10M' }),
+    },
+    channels: {
+      Cok: channel('Cok', { subs: 20000, uploads: 'UUok', country: 'US' }),
+      ClowCountry: channel('ClowCountry', { subs: 50000, country: 'IN' }),
+      ClowSubs: channel('ClowSubs', { subs: 4999, country: 'US' }),
+      ClowViews: channel('ClowViews', { subs: 50000, country: 'US' }),
+    },
+    playlists: { UUok: ['uok1', 'uok2', 'uok3'] },
+  });
+
+  const { data, partial, filtered } = await runPipeline({
+    apiKey: 'K',
+    fetchFn,
+    nowMs: NOW,
+    niches: { niches: [niche], blockedTitleTerms: ['roblox', 'full movie'] },
+    seeds: [],
+  });
+
+  assert.equal(partial, false);
+  assert.deepEqual(data.videos.map((v) => v.id), ['ok']);
+  assert.equal(data.videos[0].outlier, 5);
+  assert.deepEqual(filtered, {
+    script: 1,
+    blocked: 1,
+    language: 1,
+    hinglish: 1,
+    otherLanguage: 1,
+    country: 1,
+    subs: 1,
+    views: 1,
+  });
 });
 
 test('orçamento estourado no meio das buscas: partial com o que coletou e sem vídeos', async () => {

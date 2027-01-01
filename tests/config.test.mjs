@@ -5,12 +5,15 @@ import { readFileSync } from 'node:fs';
 const ler = (nome) => JSON.parse(readFileSync(new URL(`../pipeline/${nome}`, import.meta.url), 'utf8'));
 
 test('niches.json tem 10 nichos válidos', () => {
-  const { niches } = ler('niches.json');
+  const { niches, blockedTitleTerms } = ler('niches.json');
   assert.equal(niches.length, 10);
   assert.equal(new Set(niches.map((n) => n.id)).size, 10);
+  assert.ok(Array.isArray(blockedTitleTerms) && blockedTitleTerms.length > 0);
+  assert.ok(blockedTitleTerms.every((term) => typeof term === 'string' && term.trim() !== ''));
   for (const n of niches) {
     assert.ok(n.id && n.name && n.description);
     assert.ok(Array.isArray(n.longQueries) && n.longQueries.length >= 2);
+    assert.ok(Array.isArray(n.mediumQueries) && n.mediumQueries.length >= 1);
     assert.ok(Array.isArray(n.shortQueries) && n.shortQueries.length >= 1);
   }
 });

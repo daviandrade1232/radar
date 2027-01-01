@@ -106,13 +106,15 @@ Edite `pipeline/niches.json` e acrescente um objeto em `niches`:
   "name": "Seu Nicho",
   "description": "Descrição curta em pt-BR.",
   "longQueries": ["query para vídeos longos", "outra query longa"],
+  "mediumQueries": ["query para vídeos de 4 a 20 min"],
   "shortQueries": ["query para shorts"]
 }
 ```
 
 - `id` é único e vira o identificador do nicho no site e em `seeds.json`; `name` e `description` aparecem na aba Nichos.
-- `longQueries` precisa de pelo menos 2 buscas e `shortQueries` de pelo menos 1 (é o que o teste de configuração verifica hoje, junto com o total de 10 nichos — se adicionar ou remover nichos, ajuste também `tests/config.test.mjs`).
-- Cada query gera uma chamada `search.list` (100 unidades de cota); buscas longas olham os últimos 30 dias e as de Shorts, os últimos 7 dias.
+- `longQueries` precisa de pelo menos 2 buscas, `mediumQueries` de pelo menos 1 e `shortQueries` de pelo menos 1 (é o que o teste de configuração verifica hoje, junto com o total de 10 nichos — se adicionar ou remover nichos, ajuste também `tests/config.test.mjs`).
+- Cada query gera uma chamada `search.list` (100 unidades de cota); buscas longas (mais de 20 min) e médias (4 a 20 min) olham os últimos 30 dias, e as de Shorts, os últimos 7 dias.
+- No topo de `pipeline/niches.json`, `blockedTitleTerms` lista termos que barram um vídeo pelo título/canal (hoje: `roblox`, `full movie`, `full film`, `nursery rhymes`).
 
 ## Como adicionar um canal semente
 
@@ -138,6 +140,7 @@ Os testes cobrem configuração, cálculos do pipeline, cliente da API com trava
 
 - **Baseline do canal:** mediana de visualizações dos últimos até 15 uploads do mesmo canal e do mesmo formato (longo ou Short), publicados há pelo menos 48 h e excluindo o próprio vídeo candidato. São necessários pelo menos 3 vídeos elegíveis; senão o baseline é `null` e o vídeo não entra no feed.
 - **Outlier:** `round(views ÷ baseline, 2)`. É o múltiplo de desempenho acima do normal do canal — por exemplo, outlier `4.5` significa 4,5× a mediana do canal. Só entram vídeos publicados nos últimos 30 dias com outlier ≥ 2, ordenados por outlier (desempate: visualizações por dia e depois visualizações). Short é vídeo com duração ≤ 180 s.
+- **Filtros de entrada:** só conteúdo em inglês (título/canal em escrita latina, sem Hinglish ou outros idiomas, e idioma declarado do vídeo em inglês), de canais com país declarado nos EUA/Reino Unido/Canadá/Austrália/Nova Zelândia/Irlanda/África do Sul/Singapura/Filipinas/Nigéria/Quênia/Gana (ou país não declarado), com **≥ 5.000 inscritos** e vídeo com **≥ 25.000 visualizações**. Títulos com termos bloqueados (`blockedTitleTerms` em `niches.json`) ficam fora. Vídeos de canais com inscritos ocultos não entram (não dá para conferir o piso).
 
 ## Cota diária da API
 
@@ -147,4 +150,4 @@ A YouTube Data API v3 dá 10.000 unidades por dia por projeto, de graça. O pipe
 - gasta **1 unidade** por chamada em `videos.list`, `channels.list` e `playlistItems.list` (até 50 ids por chamada);
 - tem uma **trava de orçamento de 9.500 unidades** por execução: ao atingir o limite, para antes de estourar e não sobrescreve o dataset (`partial: true`, saída com código 1).
 
-Com a configuração padrão (10 nichos × 3 buscas = 30 buscas), o custo das buscas é 3.000 unidades, sobrando folga para os detalhes de vídeos e canais. Para acompanhar o consumo do último run, olhe `meta.quotaUsed` em `data/radar-data.js` ou a saída do workflow.
+Com a configuração padrão (10 nichos × 4 buscas = 40 buscas), o custo das buscas é 4.000 unidades, sobrando folga para os detalhes de vídeos e canais (o run completo costuma ficar entre ~5.500 e ~6.500 unidades). Para acompanhar o consumo do último run, olhe `meta.quotaUsed` em `data/radar-data.js` ou a saída do workflow.

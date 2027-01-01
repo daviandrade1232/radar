@@ -5,6 +5,67 @@ export const MAX_FEED_VIDEOS = 1000;
 export const BASELINE_MAX_UPLOADS = 15;
 export const BASELINE_MIN_VIDEOS = 3;
 export const BASELINE_MIN_AGE_HOURS = 48;
+export const MIN_CHANNEL_SUBS = 5000;
+export const MIN_VIDEO_VIEWS = 25000;
+
+// Países de língua inglesa aceitos quando o canal declara o país.
+// Canal sem país declarado passa (a filtragem fica com idioma/título).
+export const ENGLISH_COUNTRIES = new Set([
+  'US', 'GB', 'CA', 'AU', 'NZ', 'IE', 'ZA', 'SG', 'PH', 'NG', 'KE', 'GH',
+]);
+
+// Palavras que, sozinhas no título, indicam conteúdo em hindi/urdu (Hinglish).
+const HINGLISH_MARKERS = new Set([
+  'hai', 'hain', 'nahi', 'nahin', 'kya', 'kyun', 'kyon', 'kaise', 'kab', 'kahan', 'wala', 'wali', 'wale',
+  'walon', 'gayab', 'pahunche', 'kholna', 'kholo', 'khologe', 'sarkari', 'yojana', 'rupaye', 'paise', 'bharat',
+  'desi', 'chahiye', 'hoga', 'hogi', 'honge', 'karna', 'karne', 'karta', 'karti', 'karte', 'raha', 'rahi', 'rahe',
+  'tha', 'thi', 'mein', 'bhi', 'aur', 'yeh', 'woh', 'kuch', 'bahut', 'bohot', 'jab', 'tab', 'abhi', 'phir', 'gayi',
+  'gaya', 'gaye', 'banaya', 'banai', 'banta', 'banti', 'duniya', 'zindagi', 'kahani', 'kahaniyan', 'raaz',
+  'rahasya', 'sabse', 'sabko', 'kaun', 'kitna', 'itna', 'aisa', 'jaise', 'warna', 'liye', 'saath', 'bina', 'andar',
+  'bahar', 'aaj', 'kal', 'saal', 'raat', 'ghar', 'paisa', 'kaam', 'naam', 'logon', 'aadmi', 'bacche', 'bachche',
+  'gaon', 'sheher', 'shahar', 'jhooth', 'dost', 'dushman', 'khoon', 'maut', 'zinda', 'bhoot', 'pret', 'mandir',
+  'masjid', 'bhagwan', 'khuda', 'jaadu', 'tantrik', 'shraap', 'shaap', 'hindi', 'krodh', 'loot', 'chori', 'dhoka',
+  'ka', 'ki', 'ke', 'ko', 'ye', 'wo', 'ek', 'bhale', 'samne', 'peeche', 'kiska', 'kisne', 'kaati', 'jaata', 'dekhein',
+  'larka', 'ladke', 'chaaron', 'patang', 'pehelwan', 'patle', 'rassa', 'kashi', 'sachi', 'sach',
+]);
+
+// Palavras de espanhol/português/italiano/francês/alemão que aparecem em títulos
+// escritos em latim. Só descarta com 2+ marcadores distintos (evita falso positivo).
+const NON_ENGLISH_LATIN_MARKERS = new Set([
+  // espanhol
+  'que', 'los', 'las', 'del', 'por', 'para', 'con', 'una', 'uno', 'es', 'son', 'como', 'mas', 'pero', 'sus', 'su',
+  'muy', 'sin', 'sobre', 'tambien', 'también', 'cuando', 'donde', 'quien', 'hay', 'esto', 'esta', 'este', 'eso',
+  'ese', 'esa', 'tiene', 'puede', 'hace', 'todo', 'todos', 'nada', 'nadie', 'siempre', 'nunca', 'porque', 'hasta',
+  'desde', 'entre', 'contra', 'durante', 'segun', 'según', 'ademas', 'además', 'aunque', 'mientras', 'entonces',
+  'asi', 'así', 'aqui', 'aquí', 'alli', 'allí', 'ahora', 'despues', 'después', 'antes', 'mejor', 'peor', 'grande',
+  'nuevo', 'nueva', 'primera', 'primer', 'ultimo', 'último', 'última', 'tengo', 'quiero', 'sobrevivir', 'museo',
+  'caso', 'sociedad', 'pesadillas', 'cambio', 'relación', 'relacion', 'consiguió', 'consiguio', 'tuvo', 'sostener',
+  'pidió', 'pidio', 'amigo', 'segundo', 'historias', 'animadas', 'burlo', 'burlarme', 'falsa',
+  // português
+  'nao', 'não', 'uma', 'dois', 'duas', 'mais', 'dos', 'das', 'ao', 'aos', 'sao', 'são', 'sou', 'está', 'estao',
+  'estão', 'ser', 'ter', 'foi', 'tem', 'têm', 'pelo', 'pela', 'pelos', 'pelas', 'esse', 'essa', 'isso', 'isto',
+  'aquele', 'aquela', 'ele', 'ela', 'eles', 'elas', 'voce', 'você', 'vocês', 'nós', 'eu', 'tudo', 'sempre',
+  'quando', 'onde', 'quem', 'então', 'entao', 'tambem', 'também', 'só', 'ja', 'já', 'muito', 'muita', 'muitos',
+  'muitas', 'melhor', 'pior', 'novo', 'nova', 'depois', 'agora', 'aqui', 'assim', 'ate', 'até', 'sem', 'minha',
+  'meu', 'nossa', 'nosso', 'mão', 'mao', 'cidade', 'gigante', 'falta', 'dedo', 'fechar',
+  // italiano
+  'che', 'chi', 'della', 'delle', 'dei', 'degli', 'sono', 'anche', 'molto', 'questo', 'questa', 'quello', 'quella',
+  'perché', 'perche', 'dove', 'vedi', 'guarda', 'piedi',
+  // francês
+  'les', 'des', 'une', 'est', 'sont', 'dans', 'avec', 'pour', 'pas', 'plus', 'mais', 'qui', 'sur', 'ce', 'cette',
+  'ces', 'rencontré', 'rencontre', 'chefs', 'puissantes', 'organisations', 'criminelles', 'monde',
+  // alemão
+  'der', 'die', 'das', 'und', 'ist', 'nicht', 'ein', 'eine', 'mit', 'von', 'zu', 'den', 'dem', 'sich', 'auf',
+  'für', 'fur', 'auch', 'wie', 'aber', 'oder', 'wenn', 'noch', 'nur', 'schon', 'sehr', 'wird', 'sind', 'hat',
+  'haben', 'kann', 'muss', 'über', 'uber', 'bevor', 'nach', 'bei', 'aus', 'durch', 'gegen', 'ohne', 'um', 'wilde',
+  'geschichte', 'suche', 'leben', 'wirklichkeit', 'tür', 'abschließt', 'flüstert', 'verkäuferin', 'engel', 'armen',
+  'größte', 'betrug', 'weltrekord',
+]);
+
+// Palavras inglesas (ou abreviações comuns em inglês) que coincidem com os marcadores acima.
+const ENGLISH_LOOKALIKES = new Set([
+  'no', 'me', 'son', 'come', 'era', 'hat', 'die', 'den', 'plus', 'sin', 'dos', 'um', 'con', 'sus', 'real', 'prof', 'star',
+]);
 
 const MS_PER_DAY = 86400000;
 const MS_PER_HOUR = 3600000;
@@ -45,6 +106,67 @@ export function outlierScore(views, baseline) {
   return Math.round((views / baseline) * 100) / 100;
 }
 
+function tokensOf(text) {
+  return String(text ?? '').toLowerCase().match(/\p{Letter}+/gu) ?? [];
+}
+
+export function hasNonLatinLetters(text) {
+  return [...String(text ?? '')].some(
+    (ch) => /\p{Letter}/u.test(ch) && !/\p{Script=Latin}/u.test(ch),
+  );
+}
+
+export function isLikelyHinglish(text) {
+  return tokensOf(text).some((word) => HINGLISH_MARKERS.has(word));
+}
+
+export function isLikelyNonEnglishLatin(text) {
+  const hits = new Set(
+    tokensOf(text).filter((word) => NON_ENGLISH_LATIN_MARKERS.has(word) && !ENGLISH_LOOKALIKES.has(word)),
+  );
+  return hits.size >= 2;
+}
+
+export function isNonEnglishLanguage(code) {
+  if (code == null || code === '') return false;
+  return !/^en(?:[-_]|$)/i.test(String(code).trim());
+}
+
+export function isBlockedTitle(text, blockedTerms = []) {
+  const haystack = String(text ?? '').toLowerCase();
+  return (blockedTerms ?? []).some((term) => {
+    const needle = String(term ?? '').trim().toLowerCase();
+    return needle !== '' && haystack.includes(needle);
+  });
+}
+
+// Motivo para descartar um vídeo por idioma/região/termo proibido (null = passa).
+export function contentRejectReason(base, blockedTerms = []) {
+  if (hasNonLatinLetters(base?.title) || hasNonLatinLetters(base?.channelTitle)) return 'script';
+  if (isBlockedTitle(base?.title, blockedTerms) || isBlockedTitle(base?.channelTitle, blockedTerms)) return 'blocked';
+  if (isNonEnglishLanguage(base?.defaultAudioLanguage) || isNonEnglishLanguage(base?.defaultLanguage)) return 'language';
+  if (isLikelyHinglish(base?.title)) return 'hinglish';
+  if (isLikelyNonEnglishLatin(base?.title)) return 'otherLanguage';
+  return null;
+}
+
+// País declarado pelo canal fora do mercado de língua inglesa (null/ausente = passa).
+export function countryRejectReason(country) {
+  if (country == null || country === '') return null;
+  return ENGLISH_COUNTRIES.has(String(country).toUpperCase()) ? null : 'country';
+}
+
+// Piso de audiência: canal com inscritos públicos ≥ MIN_CHANNEL_SUBS e vídeo ≥ MIN_VIDEO_VIEWS.
+export function audienceRejectReason({ channelSubs, views }) {
+  if (!(Number.isFinite(channelSubs) && channelSubs >= MIN_CHANNEL_SUBS)) return 'subs';
+  if (!(Number.isFinite(views) && views >= MIN_VIDEO_VIEWS)) return 'views';
+  return null;
+}
+
+export function meetsAudienceFloor(video) {
+  return audienceRejectReason(video) == null;
+}
+
 export function computeBaseline(uploads, candidate, nowMs) {
   const eligible = uploads
     .filter((u) => u.id !== candidate.id)
@@ -61,7 +183,8 @@ export function selectFeed(videos, nowMs) {
     (v) =>
       ageInDays(v.publishedAt, nowMs) <= DATASET_WINDOW_DAYS &&
       v.outlier != null &&
-      v.outlier >= MIN_OUTLIER,
+      v.outlier >= MIN_OUTLIER &&
+      meetsAudienceFloor(v),
   );
 
   const byId = new Map();

@@ -3,8 +3,13 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   DATASET_WINDOW_DAYS,
+  MIN_CHANNEL_SUBS,
+  MIN_VIDEO_VIEWS,
   ageInDays,
+  audienceRejectReason,
   computeBaseline,
+  contentRejectReason,
+  countryRejectReason,
   isShortDuration,
   outlierScore,
   parseISODuration,
@@ -40,6 +45,8 @@ function toBase(raw) {
     channelId: snippet.channelId ?? '',
     channelTitle: snippet.channelTitle ?? '',
     publishedAt: snippet.publishedAt,
+    defaultAudioLanguage: snippet.defaultAudioLanguage ?? null,
+    defaultLanguage: snippet.defaultLanguage ?? null,
     durationSeconds,
     isShort: isShortDuration(durationSeconds),
     views: Number(stats.viewCount ?? 0),
@@ -60,6 +67,8 @@ function toUploadRecord(base) {
     publishedAt: base.publishedAt,
     channelId: base.channelId,
     channelTitle: base.channelTitle,
+    defaultAudioLanguage: base.defaultAudioLanguage,
+    defaultLanguage: base.defaultLanguage,
   };
 }
 
@@ -70,6 +79,8 @@ function baseFromUpload(upload) {
     channelId: upload.channelId,
     channelTitle: upload.channelTitle,
     publishedAt: upload.publishedAt,
+    defaultAudioLanguage: upload.defaultAudioLanguage,
+    defaultLanguage: upload.defaultLanguage,
     durationSeconds: upload.durationSeconds,
     isShort: upload.isShort,
     views: upload.views,
@@ -110,10 +121,24 @@ export async function runPipeline({
   // 1. Config
   const cfg = niches ?? readConfig('niches.json');
   const seedList = seeds ?? readConfig('seeds.json');
+  const blockedTerms = Array.isArray(cfg.blockedTitleTerms) ? cfg.blockedTitleTerms : [];
   const generatedAt = new Date(nowMs).toISOString();
   const client = createYouTubeClient({ apiKey, fetchFn, budget, log });
 
   let partial = false;
+  const filtered = {
+    script: 0,
+    blocked: 0,
+    language: 0,
+    hinglish: 0,
+    otherLanguage: 0,
+    country: 0,
+    subs: 0,
+    views: 0,
+  };
+  const bump = (reason) => {
+    filtered[reason] = (filtered[reason] ?? 0) + 1;
+  };
 
   // 2. Buscas
   const candidates = new Map(); // id -> { base, niches: Set }
@@ -136,6 +161,14 @@ export async function runPipeline({
           query,
           publishedAfter: longPublishedAfter,
           videoDuration: 'long',
+        });
+        for (const id of ids) addCandidate(id, niche.id);
+      }
+      for (const query of niche.mediumQueries ?? []) {
+        const ids = await client.searchVideos({
+          query,
+          publishedAfter: longPublishedAfter,
+          videoDuration: 'medium',
         });
         for (const id of ids) addCandidate(id, niche.id);
       }
@@ -169,10 +202,19 @@ export async function runPipeline({
       log(`Parada por cota ao buscar vídeos: ${err.message}`);
     }
     const rawById = new Map(rawCandidates.map((raw) => [raw.id, raw]));
+    const rejectedEarly = [];
     for (const [id, entry] of candidates) {
       const raw = rawById.get(id);
-      if (raw) entry.base = toBase(raw);
+      if (!raw) continue;
+      entry.base = toBase(raw);
+      const reason = contentRejectReason(entry.base, blockedTerms);
+      if (reason) {
+        bump(reason);
+        rejectedEarly.push(id);
+      }
     }
+    // Descarta cedo (antes de buscar canais/uploads) o que não é do público-alvo.
+    for (const id of rejectedEarly) candidates.delete(id);
 
     // 4. Canais: sementes primeiro, depois canais dos candidatos ainda não vistos
     const channelIds = [];
@@ -195,7 +237,7 @@ export async function runPipeline({
       }
     }
 
-    const processedChannels = new Map(); // channelId -> { uploads, channelSubs }
+    const processedChannels = new Map(); // channelId -> { uploads, channelSubs, channelCountry }
 
     if (channelIds.length) {
       try {
@@ -206,14 +248,19 @@ export async function runPipeline({
           if (!ch) continue;
 
           const channelSubs = numberOrNull(ch.statistics?.subscriberCount);
+          const channelCountry = ch.snippet?.country ?? null;
           const uploadsPlaylistId = ch.contentDetails?.relatedPlaylists?.uploads;
+          // Canal fora do alvo (país ou piso de inscritos) não precisa de uploads: tudo dele será descartado.
+          const ineligibleChannel =
+            countryRejectReason(channelCountry) !== null ||
+            !(Number.isFinite(channelSubs) && channelSubs >= MIN_CHANNEL_SUBS);
           let uploads = [];
-          if (uploadsPlaylistId) {
+          if (!ineligibleChannel && uploadsPlaylistId) {
             const uploadIds = await client.getPlaylistItems(uploadsPlaylistId, 50);
             const rawUploads = uploadIds.length ? await client.getVideos(uploadIds) : [];
             uploads = rawUploads.map((raw) => toUploadRecord(toBase(raw)));
           }
-          processedChannels.set(channelId, { uploads, channelSubs });
+          processedChannels.set(channelId, { uploads, channelSubs, channelCountry });
 
           const seedSet = seedNiches.get(channelId);
           if (seedSet) {
@@ -239,21 +286,32 @@ export async function runPipeline({
       }
     }
 
-    // 5. Pontuação
+    // 5. Filtros e pontuação
     for (const [id, entry] of candidates) {
       if (!entry.base) continue;
       const base = entry.base;
-      const nicheList = [...entry.niches];
       const processed = processedChannels.get(base.channelId);
-      let channelSubs = null;
-      let outlier = null;
-      let vpd = null;
-      if (processed) {
-        channelSubs = processed.channelSubs;
-        const baseline = computeBaseline(processed.uploads, { id, isShort: base.isShort }, nowMs);
-        outlier = outlierScore(base.views, baseline);
-        vpd = viewsPerDay(base.views, base.publishedAt, nowMs);
+      // Conteúdo (inclui uploads de canais semente e vídeos adicionados após a etapa 3).
+      const contentReason = contentRejectReason(base, blockedTerms);
+      if (contentReason) {
+        bump(contentReason);
+        continue;
       }
+      const countryReason = countryRejectReason(processed?.channelCountry);
+      if (countryReason) {
+        bump(countryReason);
+        continue;
+      }
+      const channelSubs = processed ? processed.channelSubs : null;
+      const audienceReason = audienceRejectReason({ channelSubs, views: base.views });
+      if (audienceReason) {
+        bump(audienceReason);
+        continue;
+      }
+      const nicheList = [...entry.niches];
+      const baseline = computeBaseline(processed.uploads, { id, isShort: base.isShort }, nowMs);
+      const outlier = outlierScore(base.views, baseline);
+      const vpd = viewsPerDay(base.views, base.publishedAt, nowMs);
       scored.push(toVideo(base, { channelSubs, niches: nicheList, outlier, vpd }));
     }
   }
@@ -272,7 +330,7 @@ export async function runPipeline({
     niches: (cfg.niches ?? []).map(({ id, name, description }) => ({ id, name, description })),
     videos,
   };
-  return { data, quotaUsed, partial };
+  return { data, quotaUsed, partial, filtered };
 }
 
 function writeDataFile(data) {
@@ -295,9 +353,15 @@ function writeDataFile(data) {
 export async function main() {
   const apiKey = process.env.YT_API_KEY;
   try {
-    const { data, partial } = await runPipeline({ apiKey, log: (message) => console.log(message) });
+    const { data, partial, filtered } = await runPipeline({ apiKey, log: (message) => console.log(message) });
     const { totals, quotaUsed } = data.meta;
     const summary = `${totals.videos} vídeos, ${totals.outliers3x} outliers ≥3×, ${totals.channels} canais, ${quotaUsed} unidades usadas`;
+    console.log(
+      `Filtros: ${filtered.script} escrita não latina, ${filtered.hinglish} hinglish, ` +
+        `${filtered.otherLanguage} outro idioma, ${filtered.language} idioma declarado, ` +
+        `${filtered.blocked} título bloqueado, ${filtered.country} país, ` +
+        `${filtered.subs} inscritos < ${MIN_CHANNEL_SUBS}, ${filtered.views} views < ${MIN_VIDEO_VIEWS}.`,
+    );
     if (partial) {
       console.error(`Execução parcial: data/radar-data.js não foi sobrescrito. Resumo: ${summary}.`);
       process.exitCode = 1;

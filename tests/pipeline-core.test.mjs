@@ -4,6 +4,9 @@ import vm from 'node:vm';
 import {
   parseISODuration, median, isShortDuration, ageInDays, viewsPerDay,
   outlierScore, computeBaseline, selectFeed, serializeData,
+  hasNonLatinLetters, isLikelyHinglish, isLikelyNonEnglishLatin, isNonEnglishLanguage,
+  isBlockedTitle, contentRejectReason, countryRejectReason, audienceRejectReason,
+  MIN_CHANNEL_SUBS, MIN_VIDEO_VIEWS,
 } from '../pipeline/core.mjs';
 
 const NOW = Date.parse('2026-12-31T12:00:00.000Z');
@@ -68,20 +71,73 @@ test('computeBaseline: usa no máximo os 15 uploads mais recentes', () => {
   assert.equal(computeBaseline(uploads, { id: 'c1', isShort: false }, NOW), 10);
 });
 
-test('selectFeed: janela de 30 dias, outlier ≥ 2, dedupe, ordenação e não muta a entrada', () => {
+test('selectFeed: janela de 30 dias, outlier ≥ 2, piso de audiência, dedupe, ordenação e não muta a entrada', () => {
+  const base = { vpd: 1, views: 50000, channelSubs: 10000 };
   const videos = [
-    { id: 'velho', publishedAt: iso(31), outlier: 50, vpd: 1, views: 1, niches: ['history'], niche: 'history' },
-    { id: 'semOutlier', publishedAt: iso(2), outlier: null, vpd: 1, views: 1, niches: ['history'], niche: 'history' },
-    { id: 'quase', publishedAt: iso(2), outlier: 1.99, vpd: 1, views: 1, niches: ['history'], niche: 'history' },
-    { id: 'ok', publishedAt: iso(5), outlier: 2, vpd: 10, views: 100, niches: ['history'], niche: 'history' },
-    { id: 'top', publishedAt: iso(3), outlier: 20, vpd: 5, views: 900, niches: ['space'], niche: 'space' },
-    { id: 'top', publishedAt: iso(3), outlier: 20, vpd: 5, views: 900, niches: ['history'], niche: 'history' },
+    { ...base, id: 'velho', publishedAt: iso(31), outlier: 50, vpd: 1, views: 50000, niches: ['history'], niche: 'history' },
+    { ...base, id: 'semOutlier', publishedAt: iso(2), outlier: null, niches: ['history'], niche: 'history' },
+    { ...base, id: 'quase', publishedAt: iso(2), outlier: 1.99, niches: ['history'], niche: 'history' },
+    { ...base, id: 'semSubs', publishedAt: iso(2), outlier: 30, channelSubs: MIN_CHANNEL_SUBS - 1 },
+    { ...base, id: 'semInscritos', publishedAt: iso(2), outlier: 30, channelSubs: null },
+    { ...base, id: 'poucasViews', publishedAt: iso(2), outlier: 30, views: MIN_VIDEO_VIEWS - 1 },
+    { ...base, id: 'ok', publishedAt: iso(5), outlier: 2, vpd: 10, views: 30000, niches: ['history'], niche: 'history' },
+    { ...base, id: 'top', publishedAt: iso(3), outlier: 20, vpd: 5, views: 90000, niches: ['space'], niche: 'space' },
+    { ...base, id: 'top', publishedAt: iso(3), outlier: 20, vpd: 5, views: 90000, niches: ['history'], niche: 'history' },
   ];
   const copia = structuredClone(videos);
   const feed = selectFeed(videos, NOW);
   assert.deepEqual(feed.map((v) => v.id), ['top', 'ok']);
   assert.deepEqual([...feed[0].niches].sort(), ['history', 'space']);
   assert.deepEqual(videos, copia);
+});
+
+test('filtros de idioma: escrita não latina, hinglish, outros idiomas em latim e idioma declarado', () => {
+  assert.equal(hasNonLatinLetters('Hello world'), false);
+  assert.equal(hasNonLatinLetters('Café com pão'), false);
+  assert.equal(hasNonLatinLetters('अंतरिक्ष की बातें'), true);
+
+  assert.equal(isLikelyHinglish('Raat Ko Darwaza Mat Kholna! Kahani'), true);
+  assert.equal(isLikelyHinglish('The Hospital Monster Was Secretly Saving Patients!'), false);
+  assert.equal(isLikelyHinglish('Try me'), false);
+  assert.equal(isLikelyHinglish('How to Make Smoke at Home Using Science!'), false);
+
+  assert.equal(isLikelyNonEnglishLatin('Como SOBREVIVIR a una BOMBA NUCLEAR'), true);
+  assert.equal(isLikelyNonEnglishLatin('He Went to Space. Then His Country Disappeared'), false);
+  assert.equal(isLikelyNonEnglishLatin('Space Documentary from India'), false);
+
+  assert.equal(isNonEnglishLanguage('en'), false);
+  assert.equal(isNonEnglishLanguage('en-US'), false);
+  assert.equal(isNonEnglishLanguage('hi'), true);
+  assert.equal(isNonEnglishLanguage(null), false);
+  assert.equal(isNonEnglishLanguage(''), false);
+
+  assert.equal(isBlockedTitle('My Roblox Story', ['roblox']), true);
+  assert.equal(isBlockedTitle('SCARY! Full Movie', ['roblox', 'full movie']), true);
+  assert.equal(isBlockedTitle('Space Documentary', ['roblox', 'full movie']), false);
+  assert.equal(isBlockedTitle('Space Documentary', []), false);
+});
+
+test('contentRejectReason, countryRejectReason e audienceRejectReason', () => {
+  const ok = { title: 'Space Documentary', channelTitle: 'Space Channel', defaultAudioLanguage: 'en-US' };
+  assert.equal(contentRejectReason(ok, ['roblox']), null);
+  assert.equal(contentRejectReason({ ...ok, title: 'अंतरिक्ष' }, []), 'script');
+  assert.equal(contentRejectReason({ ...ok, channelTitle: 'قناة' }, []), 'script');
+  assert.equal(contentRejectReason({ ...ok, title: 'My Roblox Story' }, ['roblox']), 'blocked');
+  assert.equal(contentRejectReason({ ...ok, defaultAudioLanguage: 'hi' }, []), 'language');
+  assert.equal(contentRejectReason({ ...ok, defaultAudioLanguage: null, defaultLanguage: 'es' }, []), 'language');
+  assert.equal(contentRejectReason({ ...ok, title: 'Raat Ko Darwaza Mat Kholna! Kahani' }, []), 'hinglish');
+  assert.equal(contentRejectReason({ ...ok, title: 'Como SOBREVIVIR a una BOMBA NUCLEAR' }, []), 'otherLanguage');
+
+  assert.equal(countryRejectReason('US'), null);
+  assert.equal(countryRejectReason('gb'), null);
+  assert.equal(countryRejectReason(null), null);
+  assert.equal(countryRejectReason('IN'), 'country');
+  assert.equal(countryRejectReason('BR'), 'country');
+
+  assert.equal(audienceRejectReason({ channelSubs: MIN_CHANNEL_SUBS, views: MIN_VIDEO_VIEWS }), null);
+  assert.equal(audienceRejectReason({ channelSubs: MIN_CHANNEL_SUBS - 1, views: 500000 }), 'subs');
+  assert.equal(audienceRejectReason({ channelSubs: null, views: 500000 }), 'subs');
+  assert.equal(audienceRejectReason({ channelSubs: 500000, views: MIN_VIDEO_VIEWS - 1 }), 'views');
 });
 
 test('serializeData gera JS válido que reavalia para os mesmos dados', () => {

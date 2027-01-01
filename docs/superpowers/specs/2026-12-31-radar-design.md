@@ -96,7 +96,7 @@ O site é 100% estático: não há servidor nem backend. O "robô" é o workflow
 
 ### 8.2 Configuração: nichos, queries e sementes
 
-`pipeline/niches.json` — começa com **10 nichos** (baseados em dados de breakouts faceless de nov/dez 2026). Cada nicho tem `id`, `name` (pt-BR), `description` (1 linha, pt-BR) e queries em inglês: **2 buscas de vídeos longos + 1 busca de Shorts**.
+`pipeline/niches.json` — começa com **10 nichos** (baseados em dados de breakouts faceless de nov/dez 2026). Cada nicho tem `id`, `name` (pt-BR), `description` (1 linha, pt-BR) e queries em inglês: **2 buscas de vídeos longos (> 20 min) + 1 busca de vídeos médios (4–20 min) + 1 busca de Shorts**. O topo do arquivo tem `blockedTitleTerms`, termos que barram um vídeo pelo título/canal (revisão de 2027-01-01: `roblox`, `full movie`, `full film`, `nursery rhymes`).
 
 | id | Nome (pt-BR) | Exemplos de queries (long / short) |
 |---|---|---|
@@ -113,13 +113,13 @@ O site é 100% estático: não há servidor nem backend. O "robô" é o workflow
 
 As queries são ponto de partida e devem ser refinadas pelo builder na implementação (e ajustáveis pelo dono sem mexer no código, só no JSON).
 
-Parâmetros das buscas: `type=video`, `maxResults=50`, janela de publicação de **30 dias** para longos e **7 dias** para Shorts, `order=viewCount`, `videoDuration=long`/`short`, `regionCode=US`, `relevanceLanguage=en`. (Ordem `viewCount` prioriza o que já tem volume; a medição contra o baseline do canal é o que separa o outlier do canal grande.)
+Parâmetros das buscas: `type=video`, `maxResults=50`, janela de publicação de **30 dias** para longos e médios e **7 dias** para Shorts, `order=viewCount`, `videoDuration=long` (longos, > 20 min)/`medium` (4–20 min)/`short` (Shorts, < 4 min), `regionCode=US`, `relevanceLanguage=en`. (Ordem `viewCount` prioriza o que já tem volume; a medição contra o baseline do canal é o que separa o outlier do canal grande.) `regionCode=US` só limita disponibilidade nos EUA e `relevanceLanguage=en` é uma preferência — por isso os filtros de idioma/país da seção 8.5 são obrigatórios.
 
 `pipeline/seeds.json` — lista opcional de **canais semente** (`{ "id": "UC...", "niche": "history" }`). Canais semente têm os uploads recentes coletados todo dia (mesmo que não apareçam nas buscas). Começa vazia ou com poucos itens; cresce com o uso. É a válvula de escape para acompanhar canais pequenos que o dono descubra.
 
 ### 8.3 Coleta (orquestração e cota)
 
-1. **Buscas:** para cada nicho, 2 `search.list` long + 1 short = **30 buscas = 3.000 unidades/dia**.
+1. **Buscas:** para cada nicho, 2 `search.list` long + 1 medium + 1 short = **40 buscas = 4.000 unidades/dia**.
 2. **Vídeos encontrados:** até 50 ids por busca → `videos.list` (part `snippet,statistics,contentDetails`) em lotes de 50 → **~30 unidades** → candidatos.
 3. **Canais:** para cada canal único dos candidatos (e sementes):
    - `channels.list` (part `snippet,statistics,contentDetails`) → inscritos, uploads playlist (`contentDetails.relatedPlaylists.uploads`), contagem de vídeos.
@@ -129,7 +129,7 @@ Parâmetros das buscas: `type=video`, `maxResults=50`, janela de publicação de
 4. **Travas de segurança:** o script soma uma **estimativa de unidades por chamada** (`search.list`=100, demais=1) e para de fazer chamadas antes de ultrapassar **9.500 unidades/dia**. Se a API devolver erro de cota (`quotaExceeded`), o run termina de forma limpa com log claro. O total usado vai para o `meta` e para o log/summary do Actions.
 5. **Sementes:** até 100 canais semente/dia (+ uploads desde os últimos 30 dias) — cabe no orçamento restante.
 
-Estimativa do run completo: **~4.000–6.000 unidades/dia**, dentro da cota padrão de 10.000. O builder deve manter o script medindo e logando o uso.
+Estimativa do run completo: **~5.500–6.500 unidades/dia**, dentro da cota padrão de 10.000. O builder deve manter o script medindo e logando o uso.
 
 ### 8.4 Sinais calculados
 
@@ -144,6 +144,15 @@ Para cada vídeo candidato:
 ### 8.5 Regras do dataset público
 
 - Entram em `data/radar-data.js` os vídeos **publicados nos últimos 30 dias** com **`outlier ≥ 2`**.
+- **Filtros de entrada (revisão de 2027-01-01 — "gringa" de verdade):** o feed é só de conteúdo em inglês e de canais com tração mínima. Ficam fora:
+  - título ou canal com letras fora do alfabeto latino (hindi, árabe, cirílico etc.);
+  - título com termos bloqueados (`blockedTitleTerms` de `niches.json`);
+  - vídeo cujo `defaultAudioLanguage`/`defaultLanguage` declarado não comece com `en`;
+  - título em Hinglish (marcadores como `hai`, `nahi`, `kya`, `wala`, `kaise`, `hindi`…) ou em outro idioma latino (espanhol/português/italiano/francês/alemão — 2+ marcadores distintos);
+  - canal com `country` declarado fora da lista de países de língua inglesa (`US`, `GB`, `CA`, `AU`, `NZ`, `IE`, `ZA`, `SG`, `PH`, `NG`, `KE`, `GH`); canal sem país declarado passa;
+  - canal com menos de **5.000 inscritos** (ou inscritos ocultos) ou vídeo com menos de **25.000 visualizações**.
+  
+  Os filtros de texto/idioma são aplicados antes de buscar canais/uploads (economiza cota); país e piso de audiência, na pontuação. O CLI loga a contagem de descartes por motivo.
 - Cada run é um retrato novo (sem carregar o dia anterior): vale o que as janelas de descoberta alcançam. Longos: buscas e uploads de canais semente dos últimos **30 dias**. Shorts: buscas dos últimos **7 dias** (por isso um Short achado por busca tende a sair do feed depois de ~7 dias; Shorts de canais semente podem ficar até 30 dias). O filtro de período da interface é **7 · 15 · 30 dias**.
 - Deduplicados por `id`; teto de segurança de **1.000 vídeos** (os maiores outliers), para manter o arquivo leve.
 - Feed ordenado por padrão por outlier decrescente. O filtro "outlier mínimo" da interface tem opções **1×, 2×, 3×, 5×, 10×** — observação: o dataset só contém ≥ 2×; a opção 1× é neutra (mostra tudo que está no radar).
@@ -365,7 +374,7 @@ Para testes locais do pipeline, a chave vai em variável de ambiente (`YT_API_KE
 - **Nome provisório "Radar"** (marca e pasta do repositório). Fácil de trocar depois.
 - **10 nichos iniciais e queries** da tabela 8.2 (baseados em dados de breakouts faceless de nov–dez/2026).
 - **Outlier** = views ÷ mediana dos últimos até 15 uploads do canal no mesmo formato (≥ 48 h, excluindo o candidato; mínimo 3 vídeos).
-- **Entrada no dataset:** últimos 30 dias e outlier ≥ 2×; teto de 1.000 vídeos. Shorts achados por busca só aparecem enquanto a janela de 7 dias os alcança (sem carry-forward entre dias no MVP).
+- **Entrada no dataset:** últimos 30 dias e outlier ≥ 2×; conteúdo em inglês, canal com país de língua inglesa (ou não declarado), ≥ 5.000 inscritos e vídeo ≥ 25.000 views; teto de 1.000 vídeos. Shorts achados por busca só aparecem enquanto a janela de 7 dias os alcança (sem carry-forward entre dias no MVP). *(Filtros de idioma/audiência adicionados na revisão de 2027-01-01.)*
 - **Shorts** = duração ≤ 180 s.
 - **Stack:** vanilla HTML/CSS/JS sem build, com **script clássico** (sem `type="module"`) para preservar o funcionamento por `file://`; dados em `data/radar-data.js` (não JSON); Node sem dependências no pipeline.
 - **Hospedagem:** GitHub Pages no repo público `radar`.
