@@ -3,12 +3,12 @@ export const DATASET_WINDOW_DAYS = 30;
 export const MIN_OUTLIER = 2;
 export const MAX_FEED_VIDEOS = 1000;
 export const BASELINE_MAX_UPLOADS = 15;
-export const BASELINE_MIN_VIDEOS = 3;
+export const BASELINE_MIN_VIDEOS = 2;
 export const BASELINE_MIN_AGE_HOURS = 48;
 export const MIN_CHANNEL_SUBS = 5000;
 // Teto de inscritos: o painel caça canais pequenos; estúdios e canais gigantes ficam de fora.
 export const MAX_CHANNEL_SUBS = 100000;
-export const MIN_VIDEO_VIEWS = 25000;
+export const MIN_VIDEO_VIEWS = 10000;
 
 // Países de língua inglesa aceitos quando o canal declara o país.
 // Canal sem país declarado passa (a filtragem fica com idioma/título).
@@ -33,6 +33,7 @@ const HINGLISH_MARKERS = new Set([
   // romanizações de tâmil/telugu/malaiala que aparecem em Shorts da Índia
   'yedi', 'irundhu', 'varaikkum', 'eppadi', 'aagudhu', 'epdi', 'ippo', 'ippudu', 'unnaru', 'unnadu', 'cheppadu',
   'bagundi', 'chala', 'koncham', 'kooda', 'venum', 'kadhai', 'katha', 'bhaiya', 'bhai',
+  'oka', 'tayaru', 'chesthe', 'chesadu', 'unnadi', 'kavali', 'vachindi', 'bana',
 ]);
 
 // Palavras de espanhol/português/italiano/francês/alemão que aparecem em títulos

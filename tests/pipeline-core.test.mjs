@@ -53,12 +53,14 @@ test('computeBaseline: mediana dos elegíveis (mesmo formato, ≥48h, sem o cand
   assert.equal(computeBaseline(uploads, { id: 'c1', isShort: false }, NOW), 250);
 });
 
-test('computeBaseline: com menos de 3 elegíveis retorna null', () => {
-  const uploads = [
+test('computeBaseline: com 2 elegíveis calcula a mediana; com menos de 2 retorna null', () => {
+  const dois = [
     { id: 'u1', views: 100, durationSeconds: 600, publishedAt: iso(4) },
     { id: 'u2', views: 200, durationSeconds: 600, publishedAt: iso(3) },
   ];
-  assert.equal(computeBaseline(uploads, { id: 'c1', isShort: false }, NOW), null);
+  assert.equal(computeBaseline(dois, { id: 'c1', isShort: false }, NOW), 150);
+  assert.equal(computeBaseline([dois[0]], { id: 'c1', isShort: false }, NOW), null);
+  assert.equal(computeBaseline([], { id: 'c1', isShort: false }, NOW), null);
 });
 
 test('computeBaseline: usa no máximo os 15 uploads mais recentes', () => {
@@ -100,6 +102,8 @@ test('filtros de idioma: escrita não latina, hinglish, outros idiomas em latim 
   assert.equal(isLikelyHinglish('Raat Ko Darwaza Mat Kholna! Kahani'), true);
   assert.equal(isLikelyHinglish('Rented House vs Own House Yedi Better?'), true);
   assert.equal(isLikelyHinglish('Bucket-la irundhu Submarine varaikkum! Submarine eppadi work aagudhu?'), true);
+  assert.equal(isLikelyHinglish('Oka Bench Tho Bus Tayaru Chesthe? 🚌'), true);
+  assert.equal(isLikelyHinglish('Shinchan Bana Monster'), true);
   assert.equal(isLikelyHinglish('The Hospital Monster Was Secretly Saving Patients!'), false);
   assert.equal(isLikelyHinglish('Try me'), false);
   assert.equal(isLikelyHinglish('How to Make Smoke at Home Using Science!'), false);
@@ -142,12 +146,15 @@ test('contentRejectReason, countryRejectReason e audienceRejectReason', () => {
   assert.equal(countryRejectReason('BR'), 'country');
 
   assert.equal(MAX_CHANNEL_SUBS, 100000);
+  assert.equal(MIN_VIDEO_VIEWS, 10000);
   assert.equal(audienceRejectReason({ channelSubs: MIN_CHANNEL_SUBS, views: MIN_VIDEO_VIEWS }), null);
   assert.equal(audienceRejectReason({ channelSubs: MAX_CHANNEL_SUBS, views: MIN_VIDEO_VIEWS }), null);
+  assert.equal(audienceRejectReason({ channelSubs: 50000, views: 10000 }), null);
   assert.equal(audienceRejectReason({ channelSubs: MIN_CHANNEL_SUBS - 1, views: 500000 }), 'subs');
   assert.equal(audienceRejectReason({ channelSubs: null, views: 500000 }), 'subs');
   assert.equal(audienceRejectReason({ channelSubs: MAX_CHANNEL_SUBS + 1, views: 500000 }), 'bigSubs');
   assert.equal(audienceRejectReason({ channelSubs: 956000, views: 500000 }), 'bigSubs');
+  assert.equal(audienceRejectReason({ channelSubs: 50000, views: 9999 }), 'views');
   assert.equal(audienceRejectReason({ channelSubs: 50000, views: MIN_VIDEO_VIEWS - 1 }), 'views');
   assert.equal(audienceRejectReason({ channelSubs: MAX_CHANNEL_SUBS + 1, views: MIN_VIDEO_VIEWS - 1 }), 'bigSubs');
 });
