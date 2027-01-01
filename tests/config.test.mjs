@@ -1,0 +1,27 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const ler = (nome) => JSON.parse(readFileSync(new URL(`../pipeline/${nome}`, import.meta.url), 'utf8'));
+
+test('niches.json tem 10 nichos válidos', () => {
+  const { niches } = ler('niches.json');
+  assert.equal(niches.length, 10);
+  assert.equal(new Set(niches.map((n) => n.id)).size, 10);
+  for (const n of niches) {
+    assert.ok(n.id && n.name && n.description);
+    assert.ok(Array.isArray(n.longQueries) && n.longQueries.length >= 2);
+    assert.ok(Array.isArray(n.shortQueries) && n.shortQueries.length >= 1);
+  }
+});
+
+test('seeds.json é uma lista de {id, niche} válidos', () => {
+  const seeds = ler('seeds.json');
+  const { niches } = ler('niches.json');
+  const ids = new Set(niches.map((n) => n.id));
+  assert.ok(Array.isArray(seeds));
+  for (const s of seeds) {
+    assert.match(s.id, /^UC[\w-]{10,}$/);
+    assert.ok(ids.has(s.niche));
+  }
+});

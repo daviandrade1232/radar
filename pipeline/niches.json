@@ -1,0 +1,74 @@
+{
+  "niches": [
+    {
+      "id": "true-crime",
+      "name": "True Crime",
+      "description": "Crimes reais, casos sem solução e investigações.",
+      "longQueries": ["true crime documentary", "murder case documentary"],
+      "shortQueries": ["true crime shorts"]
+    },
+    {
+      "id": "history",
+      "name": "História",
+      "description": "Documentários e histórias de eventos, impérios e figuras do passado.",
+      "longQueries": ["history documentary", "ancient history documentary"],
+      "shortQueries": ["history shorts"]
+    },
+    {
+      "id": "mysteries",
+      "name": "Mistérios & Paranormal",
+      "description": "Mistérios sem solução, fenômenos estranhos e paranormal.",
+      "longQueries": ["unsolved mysteries documentary", "paranormal documentary"],
+      "shortQueries": ["mystery shorts"]
+    },
+    {
+      "id": "space",
+      "name": "Espaço & \"E se…\"",
+      "description": "Espaço, astronomia e cenários hipotéticos do tipo \"e se…\".",
+      "longQueries": ["space documentary", "what if space"],
+      "shortQueries": ["space shorts"]
+    },
+    {
+      "id": "science-tech",
+      "name": "Ciência & Tecnologia",
+      "description": "Ciência, física, tecnologia e histórias de IA.",
+      "longQueries": ["science documentary", "physics explained"],
+      "shortQueries": ["science shorts"]
+    },
+    {
+      "id": "nature",
+      "name": "Natureza & Biologia",
+      "description": "Animais, biologia, evolução e vida selvagem.",
+      "longQueries": ["wildlife documentary", "animal documentary"],
+      "shortQueries": ["animal facts shorts"]
+    },
+    {
+      "id": "finance-business",
+      "name": "Finanças & Negócios",
+      "description": "Finanças pessoais, economia e histórias de empresas.",
+      "longQueries": ["finance explained", "business documentary"],
+      "shortQueries": ["finance shorts"]
+    },
+    {
+      "id": "motivation",
+      "name": "Motivação & Filosofia",
+      "description": "Estoicismo, filosofia prática e mentalidade.",
+      "longQueries": ["stoicism explained", "motivation documentary"],
+      "shortQueries": ["stoic shorts"]
+    },
+    {
+      "id": "gaming-lore",
+      "name": "Games & Lore",
+      "description": "Lore de games, documentários e histórias da indústria.",
+      "longQueries": ["gaming documentary", "game lore explained"],
+      "shortQueries": ["game lore shorts"]
+    },
+    {
+      "id": "horror-stories",
+      "name": "Terror & Histórias",
+      "description": "Histórias de terror, creepypastas e narrativas assustadoras.",
+      "longQueries": ["true scary stories", "horror story narrated"],
+      "shortQueries": ["horror stories shorts"]
+    }
+  ]
+}
