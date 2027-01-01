@@ -122,9 +122,9 @@ function fixtureTwoNiches() {
   };
 }
 
-test('pipeline completo com 2 nichos: outliers, nichos mesclados, totais e cota 610', async () => {
+test('pipeline completo com 2 nichos: outliers, nichos mesclados, totais e cota 608 (canal gigante não busca uploads)', async () => {
   const fetchFn = fakeFetch(fixtureTwoNiches());
-  const { data, quotaUsed, partial } = await runPipeline({
+  const { data, quotaUsed, partial, filtered } = await runPipeline({
     apiKey: 'K',
     fetchFn,
     nowMs: NOW,
@@ -133,10 +133,13 @@ test('pipeline completo com 2 nichos: outliers, nichos mesclados, totais e cota 
   });
 
   assert.equal(partial, false);
-  assert.equal(quotaUsed, 610);
+  assert.equal(quotaUsed, 608);
   assert.equal(data.meta.generatedAt, '2026-12-31T12:00:00.000Z');
-  assert.equal(data.meta.quotaUsed, 610);
+  assert.equal(data.meta.quotaUsed, 608);
   assert.deepEqual(data.videos.map((v) => v.id), ['v1', 'v3', 'v4']);
+  // C2 tem 800 mil inscritos (acima do teto de 100 mil): não busca uploads nem entra no feed.
+  assert.equal(filtered.bigSubs, 1);
+  assert.ok(!fetchFn.calls.some((u) => u.searchParams.get('playlistId') === 'UU2'));
 
   const [v1, v3, v4] = data.videos;
   assert.equal(v1.outlier, 32.73);
@@ -222,10 +225,11 @@ test('filtra idioma/região, termos bloqueados e piso de audiência', async () =
   };
   const fetchFn = fakeFetch({
     searchResults: {
-      'space doc': ['ok', 'hindi', 'hinglish', 'blocked', 'spanish', 'audioHindi', 'lowCountry', 'lowSubs', 'lowViews'],
+      'space doc': ['ok', 'hindi', 'hinglish', 'blocked', 'spanish', 'audioHindi', 'lowCountry', 'lowSubs', 'bigSubs', 'lowViews'],
     },
     videos: {
       ok: video('ok', 'Cok', { daysAgo: 5, views: 500000, duration: 'PT10M', title: 'Space Documentary Special' }),
+      bigSubs: video('bigSubs', 'CbigSubs', { daysAgo: 5, views: 500000, duration: 'PT10M', title: 'Space Story Giant' }),
       hindi: video('hindi', 'Cx', { daysAgo: 5, views: 500000, duration: 'PT10M', title: 'अंतरिक्ष की रहस्यमयी बातें' }),
       hinglish: video('hinglish', 'Cx', { daysAgo: 5, views: 500000, duration: 'PT10M', title: 'Raat Ko Darwaza Mat Kholna! Kahani' }),
       blocked: video('blocked', 'Cx', { daysAgo: 5, views: 500000, duration: 'PT10M', title: 'My Roblox Story' }),
@@ -242,6 +246,7 @@ test('filtra idioma/região, termos bloqueados e piso de audiência', async () =
       Cok: channel('Cok', { subs: 20000, uploads: 'UUok', country: 'US' }),
       ClowCountry: channel('ClowCountry', { subs: 50000, country: 'IN' }),
       ClowSubs: channel('ClowSubs', { subs: 4999, country: 'US' }),
+      CbigSubs: channel('CbigSubs', { subs: 956000, country: 'US' }),
       ClowViews: channel('ClowViews', { subs: 50000, country: 'US' }),
     },
     playlists: { UUok: ['uok1', 'uok2', 'uok3'] },
@@ -266,6 +271,7 @@ test('filtra idioma/região, termos bloqueados e piso de audiência', async () =
     otherLanguage: 1,
     country: 1,
     subs: 1,
+    bigSubs: 1,
     views: 1,
   });
 });

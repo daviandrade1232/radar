@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   DATASET_WINDOW_DAYS,
+  MAX_CHANNEL_SUBS,
   MIN_CHANNEL_SUBS,
   MIN_VIDEO_VIEWS,
   ageInDays,
@@ -134,6 +135,7 @@ export async function runPipeline({
     otherLanguage: 0,
     country: 0,
     subs: 0,
+    bigSubs: 0,
     views: 0,
   };
   const bump = (reason) => {
@@ -250,10 +252,10 @@ export async function runPipeline({
           const channelSubs = numberOrNull(ch.statistics?.subscriberCount);
           const channelCountry = ch.snippet?.country ?? null;
           const uploadsPlaylistId = ch.contentDetails?.relatedPlaylists?.uploads;
-          // Canal fora do alvo (país ou piso de inscritos) não precisa de uploads: tudo dele será descartado.
+          // Canal fora do alvo (país ou fora da faixa de inscritos) não precisa de uploads: tudo dele será descartado.
           const ineligibleChannel =
             countryRejectReason(channelCountry) !== null ||
-            !(Number.isFinite(channelSubs) && channelSubs >= MIN_CHANNEL_SUBS);
+            !(Number.isFinite(channelSubs) && channelSubs >= MIN_CHANNEL_SUBS && channelSubs <= MAX_CHANNEL_SUBS);
           let uploads = [];
           if (!ineligibleChannel && uploadsPlaylistId) {
             const uploadIds = await client.getPlaylistItems(uploadsPlaylistId, 50);
@@ -360,7 +362,8 @@ export async function main() {
       `Filtros: ${filtered.script} escrita não latina, ${filtered.hinglish} hinglish, ` +
         `${filtered.otherLanguage} outro idioma, ${filtered.language} idioma declarado, ` +
         `${filtered.blocked} título bloqueado, ${filtered.country} país, ` +
-        `${filtered.subs} inscritos < ${MIN_CHANNEL_SUBS}, ${filtered.views} views < ${MIN_VIDEO_VIEWS}.`,
+        `${filtered.subs} inscritos < ${MIN_CHANNEL_SUBS}, ${filtered.bigSubs} inscritos > ${MAX_CHANNEL_SUBS}, ` +
+        `${filtered.views} views < ${MIN_VIDEO_VIEWS}.`,
     );
     if (partial) {
       console.error(`Execução parcial: data/radar-data.js não foi sobrescrito. Resumo: ${summary}.`);

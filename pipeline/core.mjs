@@ -6,6 +6,8 @@ export const BASELINE_MAX_UPLOADS = 15;
 export const BASELINE_MIN_VIDEOS = 3;
 export const BASELINE_MIN_AGE_HOURS = 48;
 export const MIN_CHANNEL_SUBS = 5000;
+// Teto de inscritos: o painel caça canais pequenos; estúdios e canais gigantes ficam de fora.
+export const MAX_CHANNEL_SUBS = 100000;
 export const MIN_VIDEO_VIEWS = 25000;
 
 // Países de língua inglesa aceitos quando o canal declara o país.
@@ -165,9 +167,11 @@ export function countryRejectReason(country) {
   return ENGLISH_COUNTRIES.has(String(country).toUpperCase()) ? null : 'country';
 }
 
-// Piso de audiência: canal com inscritos públicos ≥ MIN_CHANNEL_SUBS e vídeo ≥ MIN_VIDEO_VIEWS.
+// Faixa de audiência: canal com inscritos públicos entre MIN_CHANNEL_SUBS e MAX_CHANNEL_SUBS
+// e vídeo ≥ MIN_VIDEO_VIEWS. Canais gigantes ('bigSubs') ficam de fora para o viral aparecer.
 export function audienceRejectReason({ channelSubs, views }) {
   if (!(Number.isFinite(channelSubs) && channelSubs >= MIN_CHANNEL_SUBS)) return 'subs';
+  if (channelSubs > MAX_CHANNEL_SUBS) return 'bigSubs';
   if (!(Number.isFinite(views) && views >= MIN_VIDEO_VIEWS)) return 'views';
   return null;
 }

@@ -2,108 +2,12 @@
   "blockedTitleTerms": ["roblox", "full movie", "full film", "nursery rhymes", "telugu", "tamil", "hindi", "malayalam", "kannada", "bengali", "marathi", "punjabi", "urdu", "bollywood", "tollywood", "kollywood"],
   "niches": [
     {
-      "id": "true-crime",
-      "name": "True Crime",
-      "description": "Crimes reais, casos sem solução e investigações.",
-      "longQueries": ["true crime documentary", "murder case documentary"],
-      "mediumQueries": ["true crime documentary"],
-      "shortQueries": ["true crime shorts"]
-    },
-    {
-      "id": "history",
-      "name": "História",
-      "description": "Documentários e histórias de eventos, impérios e figuras do passado.",
-      "longQueries": ["history documentary", "ancient history documentary"],
-      "mediumQueries": ["history documentary"],
-      "shortQueries": ["history shorts"]
-    },
-    {
-      "id": "mysteries",
-      "name": "Mistérios & Paranormal",
-      "description": "Mistérios sem solução, fenômenos estranhos e paranormal.",
-      "longQueries": ["unsolved mysteries documentary", "paranormal documentary"],
-      "mediumQueries": ["unsolved mysteries documentary"],
-      "shortQueries": ["mystery shorts"]
-    },
-    {
-      "id": "space",
-      "name": "Espaço & \"E se…\"",
-      "description": "Espaço, astronomia e cenários hipotéticos do tipo \"e se…\".",
-      "longQueries": ["space documentary", "what if space"],
-      "mediumQueries": ["space documentary"],
-      "shortQueries": ["space shorts"]
-    },
-    {
-      "id": "science-tech",
-      "name": "Ciência & Tecnologia",
-      "description": "Ciência, física, tecnologia e histórias de IA.",
-      "longQueries": ["science documentary", "physics explained"],
-      "mediumQueries": ["science documentary"],
-      "shortQueries": ["science shorts"]
-    },
-    {
-      "id": "nature",
-      "name": "Natureza & Biologia",
-      "description": "Animais, biologia, evolução e vida selvagem.",
-      "longQueries": ["wildlife documentary", "animal documentary"],
-      "mediumQueries": ["wildlife documentary"],
-      "shortQueries": ["animal facts shorts"]
-    },
-    {
-      "id": "finance-business",
-      "name": "Finanças & Negócios",
-      "description": "Finanças pessoais, economia e histórias de empresas.",
-      "longQueries": ["finance explained", "business documentary"],
-      "mediumQueries": ["business documentary"],
-      "shortQueries": ["finance shorts"]
-    },
-    {
-      "id": "motivation",
-      "name": "Motivação & Filosofia",
-      "description": "Estoicismo, filosofia prática e mentalidade.",
-      "longQueries": ["stoicism explained", "motivation documentary"],
-      "mediumQueries": ["stoicism explained"],
-      "shortQueries": ["stoic shorts"]
-    },
-    {
-      "id": "gaming-lore",
-      "name": "Games & Lore",
-      "description": "Lore de games, documentários e histórias da indústria.",
-      "longQueries": ["gaming documentary", "game lore explained"],
-      "mediumQueries": ["gaming documentary"],
-      "shortQueries": ["game lore shorts"]
-    },
-    {
-      "id": "horror-stories",
-      "name": "Terror & Histórias",
-      "description": "Histórias de terror, creepypastas e narrativas assustadoras.",
-      "longQueries": ["true scary stories", "horror story narrated"],
-      "mediumQueries": ["true scary stories"],
-      "shortQueries": ["horror stories shorts"]
-    },
-    {
       "id": "animation",
-      "name": "Animação & Curtas",
-      "description": "Curtas animados, histórias animadas e animação narrativa.",
-      "longQueries": ["animated story", "animated short film"],
-      "mediumQueries": ["animated story"],
-      "shortQueries": ["animated shorts"]
-    },
-    {
-      "id": "psychology",
-      "name": "Psicologia & Comportamento",
-      "description": "Psicologia, comportamento humano e vieses explicados.",
-      "longQueries": ["psychology documentary", "psychology explained"],
-      "mediumQueries": ["psychology explained"],
-      "shortQueries": ["psychology facts shorts"]
-    },
-    {
-      "id": "reddit-stories",
-      "name": "Histórias do Reddit",
-      "description": "Histórias narrativas e threads do Reddit em formato faceless.",
-      "longQueries": ["reddit stories", "reddit stories update"],
-      "mediumQueries": ["reddit stories"],
-      "shortQueries": ["reddit shorts"]
+      "name": "Animação 2D & 3D",
+      "description": "Animações 2D e 3D em alta: histórias animadas, curtas e animação narrativa.",
+      "longQueries": ["2d animated story", "3d animated story"],
+      "mediumQueries": ["animated story", "2d animated short film", "3d animated short film"],
+      "shortQueries": ["animated shorts", "2d animation shorts", "3d animation shorts"]
     }
   ]
 }

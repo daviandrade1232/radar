@@ -4,11 +4,10 @@ import { readFileSync } from 'node:fs';
 
 const ler = (nome) => JSON.parse(readFileSync(new URL(`../pipeline/${nome}`, import.meta.url), 'utf8'));
 
-test('niches.json tem nichos válidos e cobre animação', () => {
+test('niches.json tem só animação ativa (2D e 3D) e termos bloqueados válidos', () => {
   const { niches, blockedTitleTerms } = ler('niches.json');
-  assert.equal(niches.length, 13);
-  assert.equal(new Set(niches.map((n) => n.id)).size, 13);
-  assert.ok(niches.some((n) => n.id === 'animation'));
+  assert.equal(niches.length, 1);
+  assert.equal(niches[0].id, 'animation');
   assert.ok(Array.isArray(blockedTitleTerms) && blockedTitleTerms.length > 0);
   assert.ok(blockedTitleTerms.every((term) => typeof term === 'string' && term.trim() !== ''));
   for (const n of niches) {
@@ -16,8 +15,11 @@ test('niches.json tem nichos válidos e cobre animação', () => {
     assert.ok(Array.isArray(n.longQueries) && n.longQueries.length >= 2);
     assert.ok(Array.isArray(n.mediumQueries) && n.mediumQueries.length >= 1);
     assert.ok(Array.isArray(n.shortQueries) && n.shortQueries.length >= 1);
+    const queries = [...n.longQueries, ...n.mediumQueries, ...n.shortQueries].join(' ').toLowerCase();
+    assert.match(queries, /2d/);
+    assert.match(queries, /3d/);
   }
-  // Orçamento: cada nicho gasta 4 buscas (2 longas + 1 média + 1 curta) = 400 unidades.
+  // Orçamento: cada busca custa 100 unidades; o teto de 60 buscas por execução segue valendo.
   const searches = niches.reduce(
     (sum, n) => sum + n.longQueries.length + n.mediumQueries.length + n.shortQueries.length,
     0,

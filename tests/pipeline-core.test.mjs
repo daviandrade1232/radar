@@ -6,7 +6,7 @@ import {
   outlierScore, computeBaseline, selectFeed, serializeData,
   hasNonLatinLetters, isLikelyHinglish, isLikelyNonEnglishLatin, isNonEnglishLanguage,
   isBlockedTitle, contentRejectReason, countryRejectReason, audienceRejectReason,
-  MIN_CHANNEL_SUBS, MIN_VIDEO_VIEWS,
+  MIN_CHANNEL_SUBS, MAX_CHANNEL_SUBS, MIN_VIDEO_VIEWS,
 } from '../pipeline/core.mjs';
 
 const NOW = Date.parse('2026-12-31T12:00:00.000Z');
@@ -71,7 +71,7 @@ test('computeBaseline: usa no máximo os 15 uploads mais recentes', () => {
   assert.equal(computeBaseline(uploads, { id: 'c1', isShort: false }, NOW), 10);
 });
 
-test('selectFeed: janela de 30 dias, outlier ≥ 2, piso de audiência, dedupe, ordenação e não muta a entrada', () => {
+test('selectFeed: janela de 30 dias, outlier ≥ 2, faixa de audiência, dedupe, ordenação e não muta a entrada', () => {
   const base = { vpd: 1, views: 50000, channelSubs: 10000 };
   const videos = [
     { ...base, id: 'velho', publishedAt: iso(31), outlier: 50, vpd: 1, views: 50000, niches: ['history'], niche: 'history' },
@@ -79,6 +79,7 @@ test('selectFeed: janela de 30 dias, outlier ≥ 2, piso de audiência, dedupe, 
     { ...base, id: 'quase', publishedAt: iso(2), outlier: 1.99, niches: ['history'], niche: 'history' },
     { ...base, id: 'semSubs', publishedAt: iso(2), outlier: 30, channelSubs: MIN_CHANNEL_SUBS - 1 },
     { ...base, id: 'semInscritos', publishedAt: iso(2), outlier: 30, channelSubs: null },
+    { ...base, id: 'canalGrande', publishedAt: iso(2), outlier: 40, views: 900000, channelSubs: MAX_CHANNEL_SUBS + 1 },
     { ...base, id: 'poucasViews', publishedAt: iso(2), outlier: 30, views: MIN_VIDEO_VIEWS - 1 },
     { ...base, id: 'ok', publishedAt: iso(5), outlier: 2, vpd: 10, views: 30000, niches: ['history'], niche: 'history' },
     { ...base, id: 'top', publishedAt: iso(3), outlier: 20, vpd: 5, views: 90000, niches: ['space'], niche: 'space' },
@@ -140,10 +141,15 @@ test('contentRejectReason, countryRejectReason e audienceRejectReason', () => {
   assert.equal(countryRejectReason('IN'), 'country');
   assert.equal(countryRejectReason('BR'), 'country');
 
+  assert.equal(MAX_CHANNEL_SUBS, 100000);
   assert.equal(audienceRejectReason({ channelSubs: MIN_CHANNEL_SUBS, views: MIN_VIDEO_VIEWS }), null);
+  assert.equal(audienceRejectReason({ channelSubs: MAX_CHANNEL_SUBS, views: MIN_VIDEO_VIEWS }), null);
   assert.equal(audienceRejectReason({ channelSubs: MIN_CHANNEL_SUBS - 1, views: 500000 }), 'subs');
   assert.equal(audienceRejectReason({ channelSubs: null, views: 500000 }), 'subs');
-  assert.equal(audienceRejectReason({ channelSubs: 500000, views: MIN_VIDEO_VIEWS - 1 }), 'views');
+  assert.equal(audienceRejectReason({ channelSubs: MAX_CHANNEL_SUBS + 1, views: 500000 }), 'bigSubs');
+  assert.equal(audienceRejectReason({ channelSubs: 956000, views: 500000 }), 'bigSubs');
+  assert.equal(audienceRejectReason({ channelSubs: 50000, views: MIN_VIDEO_VIEWS - 1 }), 'views');
+  assert.equal(audienceRejectReason({ channelSubs: MAX_CHANNEL_SUBS + 1, views: MIN_VIDEO_VIEWS - 1 }), 'bigSubs');
 });
 
 test('serializeData gera JS válido que reavalia para os mesmos dados', () => {
