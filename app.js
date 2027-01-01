@@ -6,7 +6,7 @@
 
   const ROUTES = ['radar', 'nichos', 'salvos'];
   const ROUTE_TITLES = {
-    radar: 'Spectrefinder',
+    radar: 'Spectrefinder — animação 2D e 3D em alta',
     nichos: 'Nichos — Spectrefinder',
     salvos: 'Salvos — Spectrefinder',
   };
