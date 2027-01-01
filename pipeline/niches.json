@@ -1,13 +1,60 @@
 {
-  "blockedTitleTerms": ["roblox", "full movie", "full film", "nursery rhymes", "telugu", "tamil", "hindi", "malayalam", "kannada", "bengali", "marathi", "punjabi", "urdu", "bollywood", "tollywood", "kollywood"],
+  "blockedTitleTerms": [
+    "roblox", "full movie", "full film", "nursery rhymes",
+    "telugu", "tamil", "hindi", "malayalam", "kannada", "bengali", "marathi", "punjabi", "urdu", "bollywood", "tollywood", "kollywood",
+    "how to make", "how i make", "tutorial", "claude", "antigravity", "midjourney", "make viral", "prompt", "plugin", "plug in",
+    "masha and the bear", "mashaandthebear", "shinchan", "doraemon", "cocomelon", "peppa pig", "paw patrol", "gilla"
+  ],
   "niches": [
     {
       "id": "animation",
       "name": "Animação 2D & 3D",
       "description": "Animações 2D e 3D em alta: histórias animadas, curtas e animação narrativa.",
-      "longQueries": ["2d animated story", "3d animated story"],
-      "mediumQueries": ["animated story", "2d animated short film", "3d animated short film"],
-      "shortQueries": ["animated shorts", "2d animation shorts", "3d animation shorts"]
+      "longQueries": [
+        "2d animated story",
+        "3d animated story",
+        "animated history story",
+        "animated true story",
+        "3d animated history",
+        "animated mystery story",
+        "animated horror story",
+        "animated fable story",
+        "animated mythological story",
+        "animated what if story",
+        "animated sci fi story",
+        "animated survival story",
+        "stickman animated story",
+        "animated folklore story"
+      ],
+      "mediumQueries": [
+        "animated story",
+        "animated short story",
+        "2d animated short film",
+        "3d animated short film",
+        "2d animated short story",
+        "3d animated short story",
+        "animated crime story",
+        "animated biography",
+        "animated folk tale",
+        "animated bedtime story"
+      ],
+      "shortQueries": [
+        "animated shorts",
+        "2d animation shorts",
+        "3d animation shorts",
+        "animated story shorts",
+        "stickman shorts"
+      ],
+      "channelQueries": [
+        "2d animated story",
+        "3d animated story",
+        "animated history",
+        "animated true story",
+        "animated horror stories",
+        "animated short film",
+        "3d animation stories",
+        "stickman animation"
+      ]
     }
   ]
 }
