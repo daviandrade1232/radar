@@ -31,6 +31,26 @@
     'M14.12 14.12a3 3 0 1 1-4.24-4.24',
     'M1 1l22 22',
   ];
+  const ARROW_RIGHT_ICON = ['M5 12h14', 'M13 6l6 6-6 6'];
+  const PLAY_ICON = ['M8 5.2v13.6L19.2 12 8 5.2Z'];
+
+  const reduceMotionQuery =
+    typeof window.matchMedia === 'function'
+      ? window.matchMedia('(prefers-reduced-motion: reduce)')
+      : null;
+
+  function prefersReducedMotion() {
+    return Boolean(reduceMotionQuery && reduceMotionQuery.matches);
+  }
+
+  function onReduceMotionChange(handler) {
+    if (!reduceMotionQuery) return;
+    if (typeof reduceMotionQuery.addEventListener === 'function') {
+      reduceMotionQuery.addEventListener('change', handler);
+    } else if (typeof reduceMotionQuery.addListener === 'function') {
+      reduceMotionQuery.addListener(handler);
+    }
+  }
 
   const defaultFilters = {
     niches: [],
@@ -49,6 +69,7 @@
     hiddenIds: new Set(),
     savedItems: {},
     visibleCount: 48,
+    statShown: [null, null, null, null],
   };
 
   const routeLinks = Array.prototype.slice.call(
@@ -59,6 +80,16 @@
     nichos: document.getElementById('view-nichos'),
     salvos: document.getElementById('view-salvos'),
   };
+
+  const liveRegionEl = document.getElementById('live-region');
+
+  function announce(message) {
+    if (!liveRegionEl || !message) return;
+    liveRegionEl.textContent = '';
+    window.setTimeout(function () {
+      liveRegionEl.textContent = message;
+    }, 40);
+  }
 
   function parseRoute(hash) {
     const match = /^#\/(radar|nichos|salvos)$/.exec(hash || '');
@@ -79,6 +110,7 @@
   // ---- Estado de erro (window.RADAR_DATA ausente ou inválido) ---------------
 
   function renderError() {
+    document.body.classList.remove('is-booting');
     if (!main) return;
     main.textContent = '';
     const box = document.createElement('div');
@@ -137,6 +169,7 @@
   function renderStatus() {
     if (!updatedStatus) return;
     const generatedMs = Date.parse(data.meta.generatedAt);
+    updatedStatus.classList.remove('is-stale');
     if (!Number.isFinite(generatedMs)) {
       updatedStatus.textContent = 'Atualização indisponível';
       updatedStatus.classList.add('is-stale');
@@ -148,6 +181,8 @@
     if (Date.now() - generatedMs > STALE_AFTER_MS) {
       updatedStatus.classList.add('is-stale');
       updatedStatus.title = 'Dados com mais de 36 h — o robô diário pode não ter rodado';
+    } else {
+      updatedStatus.removeAttribute('title');
     }
   }
 
@@ -165,13 +200,31 @@
   const subsEl = document.getElementById('filter-subs');
   const sortEl = document.getElementById('sort-select');
   const savedBadgeEl = document.getElementById('saved-count');
+  const feedCountEl = document.getElementById('feed-count');
+  const tickerEl = document.getElementById('signal-ticker');
+  const signalTrackEl = document.getElementById('signal-track');
+  const scopeCanvas = document.getElementById('radar-canvas');
+  const scopePeakEl = document.getElementById('scope-peak');
 
   const outlierFormatter = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
+  const countFormatter = new Intl.NumberFormat('pt-BR');
 
   function baseVideos() {
     return data.videos.filter(function (video) {
       return !state.hiddenIds.has(video.id);
     });
+  }
+
+  function topSignals(limit) {
+    return baseVideos()
+      .filter(function (video) {
+        return typeof video.outlier === 'number' && Number.isFinite(video.outlier);
+      })
+      .slice()
+      .sort(function (a, b) {
+        return b.outlier - a.outlier;
+      })
+      .slice(0, limit);
   }
 
   function hasActiveFilters() {
@@ -191,28 +244,416 @@
     if (clearFiltersEl) clearFiltersEl.hidden = !hasActiveFilters();
   }
 
+  function animateStatValue(el, from, to, delay) {
+    const finalText = RadarCore.formatCount(to);
+    if (prefersReducedMotion() || from === to) {
+      el.textContent = finalText;
+      return;
+    }
+    const startAt = performance.now() + delay;
+    const duration = 850;
+    function frame(now) {
+      const t = Math.max(0, Math.min(1, (now - startAt) / duration));
+      if (t >= 1) {
+        el.textContent = finalText;
+        return;
+      }
+      const eased = 1 - Math.pow(1 - t, 3);
+      el.textContent = RadarCore.formatCount(Math.round(from + (to - from) * eased));
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  }
+
   function renderStats() {
     if (!statsEl) return;
     const totals = RadarCore.computeTotals(baseVideos(), data.niches);
     const items = [
-      ['Vídeos no radar', totals.videos],
-      ['Outliers 3×+', totals.outliers3x],
-      ['Canais', totals.channels],
-      ['Nichos ativos', totals.niches],
+      { label: 'Vídeos no radar', value: totals.videos },
+      { label: 'Outliers 3×+', value: totals.outliers3x, hot: true },
+      { label: 'Canais', value: totals.channels },
+      { label: 'Nichos ativos', value: totals.niches },
     ];
+    const booting = document.body.classList.contains('is-booting');
     statsEl.textContent = '';
-    items.forEach(function (item) {
+    items.forEach(function (item, index) {
       const stat = document.createElement('div');
-      stat.className = 'stat';
+      stat.className = 'stat' + (item.hot ? ' stat--hot' : '');
+      stat.style.setProperty('--si', String(index));
+
       const label = document.createElement('dt');
-      label.textContent = item[0];
+      label.textContent = item.label;
+
       const value = document.createElement('dd');
-      value.textContent = RadarCore.formatCount(item[1]);
+      const from = state.statShown[index] == null ? 0 : state.statShown[index];
+      animateStatValue(value, from, item.value, booting ? index * 80 : 0);
+      state.statShown[index] = item.value;
+
       stat.appendChild(label);
       stat.appendChild(value);
       statsEl.appendChild(stat);
     });
   }
+
+  // ---- Escopo do radar (canvas) ----------------------------------------------
+
+  let scopeController = null;
+
+  function createScopeController(canvas) {
+    if (!canvas || typeof canvas.getContext !== 'function') return null;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+
+    const TAU = Math.PI * 2;
+    const IDLE_SPEED = TAU / 14000; // uma volta a cada 14 s
+    const BOOST_SPEED = 0.0068; // empurrão inicial que decai
+    const PING_MS = 720;
+    const ACCENT_RGB = '200, 245, 96';
+    const RING = 'rgba(244, 236, 224, 0.10)';
+    const RING_OUTER = 'rgba(244, 236, 224, 0.20)';
+    const CROSS = 'rgba(244, 236, 224, 0.055)';
+    const TICK = 'rgba(244, 236, 224, 0.24)';
+
+    let cssSize = 0;
+    let dpr = 1;
+    let rafId = 0;
+    let lastTs = 0;
+    let elapsed = 0;
+    let angle = -Math.PI / 2 + 0.35;
+    let prevAngle = angle;
+    let visible = true;
+    let blips = [];
+
+    function normalizeAngle(a) {
+      return ((a % TAU) + TAU) % TAU;
+    }
+
+    function tierRgb(tier) {
+      if (tier === 'explosive') return '255, 106, 61';
+      if (tier === 'strong') return '255, 178, 36';
+      return ACCENT_RGB;
+    }
+
+    function buildBlips() {
+      const top = topSignals(22);
+      const count = top.length;
+      blips = top.map(function (video, index) {
+        const outlier = Math.max(2, Math.min(60, video.outlier));
+        const strength = Math.min(
+          1,
+          Math.max(
+            0,
+            (Math.log(outlier) - Math.log(2)) / (Math.log(60) - Math.log(2))
+          )
+        );
+        const tier = RadarCore.outlierTier(video.outlier);
+        // Ângulo áureo + raio por ordem de força: espiral de girassol que preenche o escopo.
+        const spread = count > 0 ? index * 2.399963229728653 : 0;
+        const rank = count > 1 ? index / (count - 1) : 0.5;
+        return {
+          angle: normalizeAngle(-Math.PI / 2 + spread),
+          radius: 0.24 + (1 - rank) * 0.62,
+          size: 2 + strength * 2.1,
+          tier: tier,
+          rgb: tierRgb(tier),
+          pingAt: -1e9,
+        };
+      });
+    }
+
+    function draw(sweep, now) {
+      if (!cssSize) return;
+      const size = cssSize;
+      const cx = size / 2;
+      const cy = size / 2;
+      const R = size * 0.43;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, size, size);
+
+      // Anéis
+      ctx.lineWidth = 1;
+      [0.34, 0.67].forEach(function (factor) {
+        ctx.beginPath();
+        ctx.arc(cx, cy, R * factor, 0, TAU);
+        ctx.strokeStyle = RING;
+        ctx.stroke();
+      });
+      ctx.beginPath();
+      ctx.arc(cx, cy, R, 0, TAU);
+      ctx.strokeStyle = RING_OUTER;
+      ctx.stroke();
+
+      // Cruz e diagonais
+      ctx.strokeStyle = CROSS;
+      ctx.beginPath();
+      ctx.moveTo(cx - R, cy);
+      ctx.lineTo(cx + R, cy);
+      ctx.moveTo(cx, cy - R);
+      ctx.lineTo(cx, cy + R);
+      const diag = R * Math.SQRT1_2;
+      ctx.moveTo(cx - diag, cy - diag);
+      ctx.lineTo(cx + diag, cy + diag);
+      ctx.moveTo(cx - diag, cy + diag);
+      ctx.lineTo(cx + diag, cy - diag);
+      ctx.stroke();
+
+      // Marcações do limbo
+      for (let i = 0; i < 48; i += 1) {
+        const a = (i / 48) * TAU;
+        const major = i % 4 === 0;
+        const inner = R * 1.05;
+        const outer = R * (major ? 1.11 : 1.08);
+        ctx.strokeStyle = TICK;
+        ctx.lineWidth = major ? 1.3 : 1;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(a) * inner, cy + Math.sin(a) * inner);
+        ctx.lineTo(cx + Math.cos(a) * outer, cy + Math.sin(a) * outer);
+        ctx.stroke();
+      }
+
+      // Leque da varredura
+      const slices = 22;
+      const sweepSpan = 1.05;
+      for (let i = 0; i < slices; i += 1) {
+        const a0 = sweep - sweepSpan * ((i + 1) / slices);
+        const a1 = sweep - sweepSpan * (i / slices);
+        const alpha = 0.2 * Math.pow(1 - i / slices, 2.1);
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.arc(cx, cy, R, a0, a1);
+        ctx.closePath();
+        ctx.fillStyle = 'rgba(' + ACCENT_RGB + ', ' + alpha.toFixed(4) + ')';
+        ctx.fill();
+      }
+
+      // Linha da varredura
+      ctx.save();
+      ctx.strokeStyle = 'rgba(' + ACCENT_RGB + ', 0.92)';
+      ctx.lineWidth = 1.6;
+      ctx.lineCap = 'round';
+      ctx.shadowColor = 'rgba(' + ACCENT_RGB + ', 0.85)';
+      ctx.shadowBlur = 12;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx + Math.cos(sweep) * R, cy + Math.sin(sweep) * R);
+      ctx.stroke();
+      ctx.restore();
+
+      // Blips
+      blips.forEach(function (blip) {
+        const x = cx + Math.cos(blip.angle) * R * blip.radius;
+        const y = cy + Math.sin(blip.angle) * R * blip.radius;
+        const since = now == null ? Infinity : now - blip.pingAt;
+
+        ctx.beginPath();
+        ctx.arc(x, y, blip.size * 3.1, 0, TAU);
+        ctx.fillStyle = 'rgba(' + blip.rgb + ', 0.11)';
+        ctx.fill();
+
+        if (now != null && since >= 0 && since < PING_MS) {
+          const progress = since / PING_MS;
+          const eased = 1 - Math.pow(1 - progress, 3);
+          ctx.beginPath();
+          ctx.arc(x, y, blip.size + eased * 22, 0, TAU);
+          ctx.strokeStyle =
+            'rgba(' + blip.rgb + ', ' + ((1 - progress) * 0.8).toFixed(3) + ')';
+          ctx.lineWidth = 1.4;
+          ctx.stroke();
+        }
+
+        ctx.globalAlpha = now == null ? 1 : since < 1700 ? 1 : 0.62;
+        ctx.beginPath();
+        ctx.arc(x, y, blip.size, 0, TAU);
+        ctx.fillStyle = 'rgb(' + blip.rgb + ')';
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      });
+
+      // Centro
+      ctx.beginPath();
+      ctx.arc(cx, cy, 3.2, 0, TAU);
+      ctx.fillStyle = '#F4ECE0';
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(cx, cy, 1.5, 0, TAU);
+      ctx.fillStyle = '#0E0B08';
+      ctx.fill();
+    }
+
+    function drawStatic() {
+      draw(-Math.PI / 2 + 0.62, null);
+    }
+
+    function resize() {
+      const rect = canvas.getBoundingClientRect();
+      const size = Math.round(Math.min(rect.width, rect.height));
+      if (size < 24) return false;
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      if (size !== cssSize) {
+        cssSize = size;
+        canvas.width = Math.round(size * dpr);
+        canvas.height = Math.round(size * dpr);
+      }
+      if (prefersReducedMotion()) drawStatic();
+      else if (!rafId) draw(angle, performance.now());
+      return true;
+    }
+
+    function updatePings(now) {
+      const delta = normalizeAngle(angle - prevAngle);
+      if (delta <= 0 || delta > Math.PI) return;
+      for (let i = 0; i < blips.length; i += 1) {
+        const rel = normalizeAngle(blips[i].angle - prevAngle);
+        if (rel > 0 && rel <= delta + 1e-6) blips[i].pingAt = now;
+      }
+    }
+
+    function frame(ts) {
+      rafId = 0;
+      if (!visible || document.hidden || prefersReducedMotion() || !cssSize) return;
+      if (!lastTs) lastTs = ts;
+      const dt = Math.min(64, Math.max(0, ts - lastTs));
+      lastTs = ts;
+      elapsed += dt;
+      const speed = IDLE_SPEED + BOOST_SPEED * Math.exp(-elapsed / 850);
+      prevAngle = angle;
+      angle = normalizeAngle(angle + speed * dt);
+      updatePings(ts);
+      draw(angle, ts);
+      rafId = requestAnimationFrame(frame);
+    }
+
+    function start() {
+      if (rafId || !visible || document.hidden || prefersReducedMotion() || !cssSize) {
+        return;
+      }
+      lastTs = 0;
+      rafId = requestAnimationFrame(frame);
+    }
+
+    function stop() {
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = 0;
+    }
+
+    function refresh() {
+      buildBlips();
+      if (prefersReducedMotion()) {
+        stop();
+        if (resize()) drawStatic();
+        return;
+      }
+      resize();
+      if (visible && !document.hidden) start();
+    }
+
+    if (typeof ResizeObserver === 'function') {
+      const resizeObserver = new ResizeObserver(function () {
+        resize();
+        if (visible) start();
+      });
+      resizeObserver.observe(canvas);
+    } else {
+      window.addEventListener('resize', function () {
+        resize();
+        if (visible) start();
+      });
+    }
+
+    if (typeof IntersectionObserver === 'function') {
+      const io = new IntersectionObserver(
+        function (entries) {
+          const entry = entries[entries.length - 1];
+          visible = Boolean(entry && entry.isIntersecting);
+          if (visible) {
+            resize();
+            start();
+          } else {
+            stop();
+          }
+        },
+        { threshold: 0.05 }
+      );
+      io.observe(canvas);
+    }
+
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) {
+        stop();
+      } else if (visible) {
+        resize();
+        start();
+      }
+    });
+
+    onReduceMotionChange(function () {
+      if (prefersReducedMotion()) {
+        stop();
+        drawStatic();
+      } else {
+        start();
+      }
+    });
+
+    return { refresh: refresh };
+  }
+
+  function renderScope() {
+    const top = topSignals(1);
+    if (scopePeakEl) {
+      if (!top.length) {
+        scopePeakEl.textContent = '—';
+        scopePeakEl.className = 'scope-peak';
+      } else {
+        scopePeakEl.textContent = formatOutlier(top[0].outlier);
+        scopePeakEl.className = 'scope-peak is-' + RadarCore.outlierTier(top[0].outlier);
+      }
+    }
+    if (scopeController) scopeController.refresh();
+  }
+
+  // ---- Barra de sinal --------------------------------------------------------
+
+  function renderTicker() {
+    if (!tickerEl || !signalTrackEl) return;
+    const withOutlier = topSignals(6).filter(function (video) {
+      return video.outlier >= 3;
+    });
+    const list = withOutlier.length ? withOutlier : topSignals(5);
+    signalTrackEl.textContent = '';
+    if (!list.length) {
+      tickerEl.hidden = true;
+      return;
+    }
+    tickerEl.hidden = false;
+
+    const group = document.createElement('div');
+    group.className = 'signal-group';
+    list.forEach(function (video) {
+      const item = document.createElement('span');
+      item.className = 'signal-item';
+
+      const multiple = document.createElement('span');
+      multiple.className = 'signal-x is-' + RadarCore.outlierTier(video.outlier);
+      multiple.textContent = formatOutlier(video.outlier);
+
+      const title = document.createElement('span');
+      title.className = 'signal-title';
+      title.textContent = video.title == null ? '' : String(video.title);
+
+      const channel = document.createElement('span');
+      channel.className = 'signal-channel';
+      channel.textContent = video.channelTitle == null ? '' : String(video.channelTitle);
+
+      item.appendChild(multiple);
+      item.appendChild(title);
+      item.appendChild(channel);
+      group.appendChild(item);
+    });
+    signalTrackEl.appendChild(group);
+  }
+
+  // ---- Chips de nicho --------------------------------------------------------
 
   function createChip(options) {
     const button = document.createElement('button');
@@ -370,6 +811,22 @@
     return svg;
   }
 
+  function createPlayIcon() {
+    const svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('width', '22');
+    svg.setAttribute('height', '22');
+    svg.setAttribute('fill', 'currentColor');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('focusable', 'false');
+    PLAY_ICON.forEach(function (d) {
+      const path = document.createElementNS(SVG_NS, 'path');
+      path.setAttribute('d', d);
+      svg.appendChild(path);
+    });
+    return svg;
+  }
+
   function createIconButton(extraClass, label, paths) {
     const button = document.createElement('button');
     button.type = 'button';
@@ -389,6 +846,11 @@
     card.className = 'card';
     card.setAttribute('data-id', video.id);
     card.setAttribute('data-context', context);
+
+    const glow = document.createElement('span');
+    glow.className = 'spotlight';
+    glow.setAttribute('aria-hidden', 'true');
+    card.appendChild(glow);
 
     const thumb = document.createElement('a');
     thumb.className = 'card-thumb';
@@ -420,6 +882,13 @@
       short.textContent = 'SHORT';
       thumb.appendChild(short);
     }
+
+    const play = document.createElement('span');
+    play.className = 'card-play';
+    play.setAttribute('aria-hidden', 'true');
+    play.appendChild(createPlayIcon());
+    thumb.appendChild(play);
+
     card.appendChild(thumb);
 
     const body = document.createElement('div');
@@ -518,9 +987,14 @@
   function createEmptyState() {
     const box = document.createElement('div');
     box.className = 'state-box';
+
+    const title = document.createElement('h2');
     const text = document.createElement('p');
+
     if (data.videos.length > 0 && state.hiddenIds.size > 0 && baseVideos().length === 0) {
-      text.textContent = 'Você ocultou todos os vídeos do radar.';
+      title.textContent = 'Tudo oculto por aqui';
+      text.textContent = 'Você ocultou todos os vídeos do radar. Restaure os ocultos para voltar a ver os sinais.';
+      box.appendChild(title);
       box.appendChild(text);
       const restoreButton = document.createElement('button');
       restoreButton.type = 'button';
@@ -529,7 +1003,9 @@
       restoreButton.addEventListener('click', restoreHidden);
       box.appendChild(restoreButton);
     } else if (hasActiveFilters()) {
-      text.textContent = 'Nenhum vídeo encontrado com esses filtros.';
+      title.textContent = 'Nenhum sinal com esses filtros';
+      text.textContent = 'Tente afrouxar o período ou o outlier mínimo — ou limpe os filtros para ver o radar inteiro.';
+      box.appendChild(title);
       box.appendChild(text);
       const button = document.createElement('button');
       button.type = 'button';
@@ -538,18 +1014,37 @@
       button.addEventListener('click', clearFilters);
       box.appendChild(button);
     } else {
+      title.textContent = 'Silêncio no radar';
       text.textContent = 'Sem vídeos no radar agora — o robô roda todo dia.';
+      box.appendChild(title);
       box.appendChild(text);
     }
     return box;
   }
 
+  function updateFeedCount(shown, total) {
+    if (!feedCountEl) return;
+    if (total === 0) {
+      feedCountEl.textContent = 'Nenhum sinal encontrado';
+      return;
+    }
+    feedCountEl.textContent =
+      'Mostrando ' +
+      countFormatter.format(shown) +
+      ' de ' +
+      countFormatter.format(total) +
+      (total === 1 ? ' sinal' : ' sinais');
+  }
+
   function renderFeed(options) {
-    const animate = Boolean(options && options.animate);
+    const opts = options || {};
+    const animate = Boolean(opts.animate);
+    const animateFrom = typeof opts.animateFrom === 'number' ? opts.animateFrom : 0;
     if (!gridEl) return;
 
-    const filtered = RadarCore.filterVideos(baseVideos(), state.filters, Date.now());
+    const filtered = RadarCore.filterVideos(baseVideos(), state.filters, Date.now(), data.niches);
     gridEl.textContent = '';
+    updateFeedCount(Math.min(filtered.length, state.visibleCount), filtered.length);
 
     if (filtered.length === 0) {
       if (loadMoreEl) loadMoreEl.hidden = true;
@@ -560,9 +1055,9 @@
     const fragment = document.createDocumentFragment();
     filtered.slice(0, state.visibleCount).forEach(function (video, index) {
       const card = createCard(video, { context: 'radar' });
-      if (animate) {
+      if (animate && index >= animateFrom) {
         card.classList.add('card-enter');
-        card.style.setProperty('--i', String(Math.min(index, 9)));
+        card.style.setProperty('--i', String(Math.min(index - animateFrom, 9)));
         card.addEventListener('animationend', function onEnterEnd(event) {
           if (event.target !== card) return;
           card.removeEventListener('animationend', onEnterEnd);
@@ -580,6 +1075,8 @@
   function renderRadar() {
     renderStats();
     renderChips();
+    renderScope();
+    renderTicker();
     renderFeed({ animate: true });
     updateClearFilters();
   }
@@ -652,8 +1149,9 @@
     }
     if (loadMoreEl) {
       loadMoreEl.addEventListener('click', function () {
+        const previous = state.visibleCount;
         state.visibleCount += 48;
-        renderFeed({ animate: false });
+        renderFeed({ animate: true, animateFrom: previous });
       });
     }
   }
@@ -709,6 +1207,32 @@
     });
   }
 
+  function pulseSaveButtons(videoId) {
+    const buttons = document.querySelectorAll('.js-save');
+    Array.prototype.forEach.call(buttons, function (button) {
+      if (button.getAttribute('data-video-id') !== videoId) return;
+      button.classList.remove('is-pop');
+      // Reflow para reiniciar a animação se o usuário clicar rápido.
+      void button.offsetWidth;
+      button.classList.add('is-pop');
+      button.addEventListener('animationend', function onPopEnd() {
+        button.classList.remove('is-pop');
+        button.removeEventListener('animationend', onPopEnd);
+      });
+    });
+  }
+
+  function bumpSavedBadge() {
+    if (!savedBadgeEl) return;
+    savedBadgeEl.classList.remove('is-bump');
+    void savedBadgeEl.offsetWidth;
+    savedBadgeEl.classList.add('is-bump');
+    savedBadgeEl.addEventListener('animationend', function onBumpEnd() {
+      savedBadgeEl.classList.remove('is-bump');
+      savedBadgeEl.removeEventListener('animationend', onBumpEnd);
+    });
+  }
+
   function toggleSave(video) {
     if (!video || typeof video.id !== 'string') return;
     const id = video.id;
@@ -723,7 +1247,10 @@
     }
     persistSaved();
     syncSaveButtons(id, !wasSaved);
+    pulseSaveButtons(id);
     updateSavedBadge();
+    bumpSavedBadge();
+    announce(wasSaved ? 'Vídeo removido dos salvos.' : 'Vídeo salvo.');
     if (state.view === 'salvos') renderSalvos();
   }
 
@@ -734,6 +1261,8 @@
   function refreshAfterHiddenChange() {
     renderStats();
     renderChips();
+    renderScope();
+    renderTicker();
     renderFeed({ animate: true });
     updateClearFilters();
     updateRestoreHidden();
@@ -745,6 +1274,7 @@
     if (typeof id !== 'string' || state.hiddenIds.has(id)) return;
     state.hiddenIds.add(id);
     persistHidden();
+    announce('Vídeo ocultado.');
     refreshAfterHiddenChange();
   }
 
@@ -752,6 +1282,7 @@
     if (state.hiddenIds.size === 0) return;
     state.hiddenIds.clear();
     persistHidden();
+    announce('Vídeos ocultados restaurados.');
     refreshAfterHiddenChange();
   }
 
@@ -781,8 +1312,11 @@
   function createSavedEmptyState() {
     const box = document.createElement('div');
     box.className = 'state-box';
+    const title = document.createElement('h2');
+    title.textContent = 'Nada salvo ainda';
     const text = document.createElement('p');
     text.textContent = SAVED_EMPTY_TEXT;
+    box.appendChild(title);
     box.appendChild(text);
     return box;
   }
@@ -870,6 +1404,88 @@
     return link;
   }
 
+  function createNicheCard(summary, index) {
+    const card = document.createElement('article');
+    card.className = 'niche-card card-enter';
+    card.setAttribute('data-niche', summary.id);
+    card.style.setProperty('--i', String(Math.min(index, 9)));
+    card.addEventListener('animationend', function onEnterEnd(event) {
+      if (event.target !== card) return;
+      card.removeEventListener('animationend', onEnterEnd);
+      card.classList.remove('card-enter');
+      card.style.removeProperty('--i');
+    });
+
+    const glow = document.createElement('span');
+    glow.className = 'spotlight';
+    glow.setAttribute('aria-hidden', 'true');
+    card.appendChild(glow);
+
+    const head = document.createElement('header');
+    head.className = 'niche-head';
+
+    const name = document.createElement('h2');
+    name.textContent = summary.name;
+    head.appendChild(name);
+
+    if (summary.top) {
+      const peak = document.createElement('p');
+      peak.className = 'niche-peak is-' + RadarCore.outlierTier(summary.top.outlier);
+      const peakLabel = document.createElement('span');
+      peakLabel.textContent = 'Pico';
+      const peakValue = document.createElement('strong');
+      peakValue.textContent = formatOutlier(summary.top.outlier);
+      peak.appendChild(peakLabel);
+      peak.appendChild(peakValue);
+      head.appendChild(peak);
+    }
+    card.appendChild(head);
+
+    const desc = document.createElement('p');
+    desc.className = 'niche-desc';
+    desc.textContent = summary.description == null ? '' : String(summary.description);
+    card.appendChild(desc);
+
+    const stats = document.createElement('p');
+    stats.className = 'niche-stats';
+    stats.textContent = nicheStatsText(summary.count, summary.outliers3x);
+    card.appendChild(stats);
+
+    const pct = summary.count > 0 ? Math.round((summary.outliers3x / summary.count) * 100) : 0;
+    const meter = document.createElement('div');
+    meter.className = 'niche-meter';
+    meter.setAttribute('role', 'img');
+    meter.setAttribute('aria-label', pct + '% dos vídeos do nicho são outliers de 3× ou mais');
+    const fill = document.createElement('span');
+    fill.style.width = pct + '%';
+    meter.appendChild(fill);
+    card.appendChild(meter);
+
+    const topLabel = document.createElement('p');
+    topLabel.className = 'niche-top-label';
+    topLabel.textContent = 'Maior outlier';
+    card.appendChild(topLabel);
+
+    card.appendChild(createNicheTop(summary));
+
+    const see = document.createElement('button');
+    see.type = 'button';
+    see.className = 'btn-ghost js-see-niche';
+    see.setAttribute('data-niche', summary.id);
+    see.textContent = 'Ver no Radar';
+    const arrow = createIcon(ARROW_RIGHT_ICON);
+    arrow.setAttribute('width', '16');
+    arrow.setAttribute('height', '16');
+    arrow.classList.add('btn-arrow');
+    see.appendChild(arrow);
+    see.addEventListener('click', function () {
+      openNicheInRadar(summary.id);
+    });
+    card.appendChild(see);
+
+    return card;
+  }
+
   function openNicheInRadar(id) {
     state.filters = Object.assign({}, defaultFilters, { niches: [id] });
     state.visibleCount = 48;
@@ -885,46 +1501,9 @@
     if (!nichesGridEl) return;
     const summaries = RadarCore.nicheSummaries(baseVideos(), data.niches);
     const fragment = document.createDocumentFragment();
-
-    summaries.forEach(function (summary) {
-      const card = document.createElement('article');
-      card.className = 'niche-card';
-      card.setAttribute('data-niche', summary.id);
-
-      const name = document.createElement('h2');
-      name.textContent = summary.name;
-      card.appendChild(name);
-
-      const desc = document.createElement('p');
-      desc.className = 'niche-desc';
-      desc.textContent = summary.description == null ? '' : String(summary.description);
-      card.appendChild(desc);
-
-      const stats = document.createElement('p');
-      stats.className = 'niche-stats';
-      stats.textContent = nicheStatsText(summary.count, summary.outliers3x);
-      card.appendChild(stats);
-
-      const topLabel = document.createElement('p');
-      topLabel.className = 'niche-top-label';
-      topLabel.textContent = 'Maior outlier';
-      card.appendChild(topLabel);
-
-      card.appendChild(createNicheTop(summary));
-
-      const see = document.createElement('button');
-      see.type = 'button';
-      see.className = 'btn-ghost js-see-niche';
-      see.setAttribute('data-niche', summary.id);
-      see.textContent = 'Ver no Radar';
-      see.addEventListener('click', function () {
-        openNicheInRadar(summary.id);
-      });
-      card.appendChild(see);
-
-      fragment.appendChild(card);
+    summaries.forEach(function (summary, index) {
+      fragment.appendChild(createNicheCard(summary, index));
     });
-
     nichesGridEl.textContent = '';
     nichesGridEl.appendChild(fragment);
   }
@@ -967,6 +1546,24 @@
     setView(route, { fromNavigation: true });
   }
 
+  // ---- Hover spotlight (ponteiro fino) ---------------------------------------
+
+  function attachSpotlight(container) {
+    if (!container || typeof window.matchMedia !== 'function') return;
+    if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+    container.addEventListener('pointermove', function (event) {
+      const target = event.target;
+      const card = target && typeof target.closest === 'function'
+        ? target.closest('.card, .niche-card')
+        : null;
+      if (!card || !container.contains(card)) return;
+      const rect = card.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      card.style.setProperty('--mx', (((event.clientX - rect.left) / rect.width) * 100).toFixed(1) + '%');
+      card.style.setProperty('--my', (((event.clientY - rect.top) / rect.height) * 100).toFixed(1) + '%');
+    });
+  }
+
   // ---- Boot ------------------------------------------------------------------
 
   renderStatus();
@@ -976,6 +1573,11 @@
   syncFilterControls();
   updateSavedBadge();
   updateRestoreHidden();
+
+  if (scopeCanvas) scopeController = createScopeController(scopeCanvas);
+  attachSpotlight(gridEl);
+  attachSpotlight(savedGridEl);
+  attachSpotlight(nichesGridEl);
 
   const initialRoute = parseRoute(location.hash);
   if (!initialRoute && location.hash !== '#/radar') {
@@ -992,6 +1594,10 @@
   }
   setView(initialRoute || 'radar', { fromNavigation: false });
   window.addEventListener('hashchange', handleHashChange);
+
+  window.setTimeout(function () {
+    document.body.classList.remove('is-booting');
+  }, 1600);
 
   // ---- Skip-link e formulário ------------------------------------------------
 

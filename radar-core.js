@@ -73,7 +73,31 @@
     return (a, b) => desc(a.outlier, b.outlier) || desc(a.vpd, b.vpd) || desc(a.views, b.views);
   }
 
-  function filterVideos(videos, filters, nowMs) {
+  const DIACRITICS_RE = /[\u0300-\u036f]/g;
+
+  function normalizeSearchText(value) {
+    return String(value == null ? '' : value)
+      .normalize('NFD')
+      .replace(DIACRITICS_RE, '')
+      .toLowerCase();
+  }
+
+  function buildNicheSearchIndex(niches) {
+    const index = new Map();
+    for (const niche of niches || []) {
+      if (!niche || typeof niche.id !== 'string') continue;
+      const id = niche.id;
+      index.set(
+        id,
+        normalizeSearchText(
+          [id, id.replace(/-/g, ' '), niche.name, niche.description].filter(Boolean).join(' ')
+        )
+      );
+    }
+    return index;
+  }
+
+  function filterVideos(videos, filters, nowMs, niches) {
     const f = filters || {};
     const now = nowMs == null ? Date.now() : nowMs;
     const nicheIds = Array.isArray(f.niches) ? f.niches : [];
@@ -81,7 +105,11 @@
     const hasPeriod = typeof f.periodDays === 'number' && Number.isFinite(f.periodDays);
     const hasMinOutlier = typeof f.minOutlier === 'number' && !Number.isNaN(f.minOutlier);
     const hasMaxSubs = typeof f.maxSubs === 'number' && Number.isFinite(f.maxSubs);
-    const query = typeof f.query === 'string' ? f.query.trim().toLowerCase() : '';
+    const queryTokens = normalizeSearchText(typeof f.query === 'string' ? f.query : '')
+      .split(/\s+/)
+      .filter(Boolean);
+    const hasQuery = queryTokens.length > 0;
+    const nicheIndex = hasQuery ? buildNicheSearchIndex(niches) : null;
 
     const result = (videos || []).filter((v) => {
       if (hasNiches && !(Array.isArray(v.niches) && v.niches.some((id) => nicheIds.includes(id)))) {
@@ -92,10 +120,17 @@
       if (hasPeriod && !(ageInDays(v.publishedAt, now) <= f.periodDays)) return false;
       if (hasMinOutlier && !(v.outlier != null && v.outlier >= f.minOutlier)) return false;
       if (hasMaxSubs && !(v.channelSubs != null && v.channelSubs <= f.maxSubs)) return false;
-      if (query) {
-        const title = String(v.title == null ? '' : v.title).toLowerCase();
-        const channelTitle = String(v.channelTitle == null ? '' : v.channelTitle).toLowerCase();
-        if (!title.includes(query) && !channelTitle.includes(query)) return false;
+      if (hasQuery) {
+        const videoNiches = Array.isArray(v.niches) ? v.niches : (v.niche ? [v.niche] : []);
+        let haystack =
+          normalizeSearchText(v.title == null ? '' : v.title) +
+          ' ' +
+          normalizeSearchText(v.channelTitle == null ? '' : v.channelTitle);
+        for (const nicheId of videoNiches) {
+          const nicheText = nicheIndex.get(nicheId);
+          if (nicheText) haystack += ' ' + nicheText;
+        }
+        if (!queryTokens.every((token) => haystack.includes(token))) return false;
       }
       return true;
     });
@@ -175,6 +210,7 @@
   return {
     formatCount,
     formatDuration,
+    normalizeSearchText,
     timeAgo,
     ageInDays,
     outlierTier,

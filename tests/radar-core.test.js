@@ -58,6 +58,31 @@ test('filterVideos combina filtros, ordena e não muta a entrada', () => {
   assert.deepEqual(videos, copia);
 });
 
+test('filterVideos busca por nicho (id, nome e descrição), sem acento e com múltiplas palavras', () => {
+  const niches = [
+    { id: 'animation', name: 'Animação & Curtas', description: 'Curtas de animação e histórias animadas.' },
+    { id: 'true-crime', name: 'True Crime', description: 'Crimes reais e investigações.' },
+  ];
+  const videos = [
+    v({ id: 'a', title: 'Paper Planes', channelTitle: 'Studio X', niches: ['animation'], niche: 'animation' }),
+    v({ id: 'b', title: 'The Coffee Maker', channelTitle: 'Hushed Case', niches: ['true-crime'], niche: 'true-crime' }),
+    v({ id: 'c', title: 'Animation Station', channelTitle: 'Outro', niches: ['true-crime'], niche: 'true-crime' }),
+  ];
+  const base = { niches: [], format: 'all', periodDays: 30, minOutlier: 2, maxSubs: null, query: '', sort: 'outlier' };
+  const ids = (query, list) => core.filterVideos(videos, { ...base, query }, NOW, list).map((x) => x.id);
+
+  assert.deepEqual(ids('animation', niches), ['a', 'c']);
+  assert.deepEqual(ids('ANIMACAO', niches), ['a']);
+  assert.deepEqual(ids('animação', niches), ['a']);
+  assert.deepEqual(ids('true crime', niches), ['b', 'c']);
+  assert.deepEqual(ids('curtas', niches), ['a']);
+  assert.deepEqual(ids('histórias animadas', niches), ['a']);
+  assert.deepEqual(ids('studio', niches), ['a']);
+  assert.deepEqual(ids('coffee animation', niches), []);
+  // Sem o 4º argumento, busca só em título/canal (compatível com chamadas antigas).
+  assert.deepEqual(ids('animation'), ['c']);
+});
+
 test('nicheCounts, nicheSummaries e computeTotals', () => {
   const niches = [
     { id: 'history', name: 'História', description: 'h' },

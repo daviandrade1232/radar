@@ -80,6 +80,30 @@
       "longQueries": ["true scary stories", "horror story narrated"],
       "mediumQueries": ["true scary stories"],
       "shortQueries": ["horror stories shorts"]
+    },
+    {
+      "id": "animation",
+      "name": "Animação & Curtas",
+      "description": "Curtas animados, histórias animadas e animação narrativa.",
+      "longQueries": ["animated story", "animated short film"],
+      "mediumQueries": ["animated story"],
+      "shortQueries": ["animated shorts"]
+    },
+    {
+      "id": "psychology",
+      "name": "Psicologia & Comportamento",
+      "description": "Psicologia, comportamento humano e vieses explicados.",
+      "longQueries": ["psychology documentary", "psychology explained"],
+      "mediumQueries": ["psychology explained"],
+      "shortQueries": ["psychology facts shorts"]
+    },
+    {
+      "id": "reddit-stories",
+      "name": "Histórias do Reddit",
+      "description": "Histórias narrativas e threads do Reddit em formato faceless.",
+      "longQueries": ["reddit stories", "reddit stories update"],
+      "mediumQueries": ["reddit stories"],
+      "shortQueries": ["reddit shorts"]
     }
   ]
 }

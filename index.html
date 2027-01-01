@@ -4,109 +4,157 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Radar pessoal de vídeos em alta no nicho dark/faceless.">
-  <meta name="theme-color" content="#0A0B0D">
+  <meta name="theme-color" content="#0E0B08">
   <title>Radar — vídeos em alta no nicho dark</title>
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&amp;family=Hanken+Grotesk:wght@400..700&amp;family=JetBrains+Mono:wght@400..600&amp;display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
 </head>
-<body>
+<body class="is-booting">
   <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
 
   <header class="site-header">
-    <a class="brand" href="#/radar">
-      <img src="assets/favicon.svg" alt="" width="28" height="28">
-      <span>Radar</span>
-    </a>
-    <nav class="tabs" aria-label="Navegação principal">
-      <a class="tab" data-route="radar" href="#/radar">Radar</a>
-      <a class="tab" data-route="nichos" href="#/nichos">Nichos</a>
-      <a class="tab" data-route="salvos" href="#/salvos">Salvos<span id="saved-count" class="nav-count" hidden></span></a>
-    </nav>
-    <p id="updated-status" class="updated-status" aria-live="polite"></p>
+    <div class="header-inner">
+      <a class="brand" href="#/radar">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" width="34" height="34" focusable="false">
+            <circle cx="16" cy="16" r="14.5" fill="rgba(200,245,96,0.05)" stroke="currentColor" stroke-opacity=".24" stroke-width="1"/>
+            <circle cx="16" cy="16" r="9.5" fill="none" stroke="currentColor" stroke-opacity=".2" stroke-width="1"/>
+            <circle cx="16" cy="16" r="4.5" fill="none" stroke="currentColor" stroke-opacity=".3" stroke-width="1"/>
+            <g class="brand-sweep">
+              <path d="M16 16 L16 2.5 A13.5 13.5 0 0 1 27.6 9.4 Z" fill="var(--accent)" fill-opacity=".3"/>
+              <line x1="16" y1="16" x2="16" y2="2.5" stroke="var(--accent)" stroke-width="1.6" stroke-linecap="round"/>
+            </g>
+            <circle cx="21.4" cy="11.2" r="1.9" fill="var(--accent)"/>
+            <circle cx="10.6" cy="20" r="1.4" fill="var(--tier-strong)"/>
+            <circle cx="16" cy="16" r="1.7" fill="var(--text)"/>
+          </svg>
+        </span>
+        <span class="brand-text">
+          <span class="brand-name">Radar</span>
+          <span class="brand-sub">estação de escuta</span>
+        </span>
+      </a>
+      <nav class="tabs" aria-label="Navegação principal">
+        <a class="tab" data-route="radar" href="#/radar">Radar</a>
+        <a class="tab" data-route="nichos" href="#/nichos">Nichos</a>
+        <a class="tab" data-route="salvos" href="#/salvos">Salvos<span id="saved-count" class="nav-count" hidden></span></a>
+      </nav>
+      <p id="updated-status" class="updated-status" aria-live="polite"></p>
+    </div>
   </header>
+
+  <div class="signal-bar" id="signal-ticker" role="group" aria-label="Sinais mais fortes" hidden>
+    <div class="signal-bar-inner">
+      <span class="signal-tag" aria-hidden="true"><span class="signal-dot"></span>Sinal</span>
+      <div class="signal-viewport">
+        <div class="signal-track" id="signal-track"></div>
+      </div>
+    </div>
+  </div>
 
   <main id="conteudo" tabindex="-1">
     <section id="view-radar" class="view" aria-label="Radar">
-      <header class="view-head">
-        <h1>Vídeos em alta lá fora</h1>
-        <p>Os vídeos do nicho dark/faceless que mais furaram a curva lá fora, comparados ao próprio canal.</p>
+      <header class="hero">
+        <div class="hero-copy">
+          <h1 class="hero-title">O que está <span class="hl">furando a curva</span> lá fora.</h1>
+          <p class="hero-lede">Os vídeos do nicho dark/faceless em inglês que mais superaram o próprio canal — matéria-prima para adaptar no Brasil.</p>
+        </div>
+        <figure class="scope" id="radar-scope">
+          <canvas id="radar-canvas" class="scope-canvas" aria-hidden="true"></canvas>
+          <figcaption class="scope-caption">
+            <span class="scope-label">Pico de sinal</span>
+            <strong class="scope-peak" id="scope-peak">—</strong>
+          </figcaption>
+        </figure>
       </header>
 
       <dl id="radar-stats" class="stats"></dl>
 
-      <div id="niche-chips" class="chips" role="group" aria-label="Filtrar por nicho"></div>
+      <div class="console">
+        <div id="niche-chips" class="chips" role="group" aria-label="Filtrar por nicho"></div>
 
-      <form id="filters" class="filters" aria-label="Filtros">
-        <div class="field field--search">
-          <label for="search-input">Buscar</label>
-          <div class="search-wrap">
-            <svg class="search-icon" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" focusable="false">
-              <circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.75"/>
-              <path d="M12.8 12.8 L17 17" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
-            </svg>
-            <input id="search-input" type="search" placeholder="Buscar título ou canal…" aria-label="Buscar por título ou canal" autocomplete="off" spellcheck="false">
+        <form id="filters" class="filters" aria-label="Filtros">
+          <div class="field field--search">
+            <label for="search-input">Buscar</label>
+            <div class="search-wrap">
+              <svg class="search-icon" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" focusable="false">
+                <circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.75"/>
+                <path d="M12.8 12.8 L17 17" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
+              </svg>
+              <input id="search-input" type="search" placeholder="Buscar título, canal ou nicho…" aria-label="Buscar por título, canal ou nicho" autocomplete="off" spellcheck="false">
+            </div>
           </div>
-        </div>
 
-        <div class="field">
-          <label for="filter-format">Formato</label>
-          <select id="filter-format">
-            <option value="all" selected>Todos</option>
-            <option value="long">Longos</option>
-            <option value="short">Shorts</option>
-          </select>
-        </div>
+          <div class="field">
+            <label for="filter-format">Formato</label>
+            <select id="filter-format">
+              <option value="all" selected>Todos</option>
+              <option value="long">Longos</option>
+              <option value="short">Shorts</option>
+            </select>
+          </div>
 
-        <div class="field">
-          <label for="filter-period">Período</label>
-          <select id="filter-period">
-            <option value="30" selected>30 dias</option>
-            <option value="15">15 dias</option>
-            <option value="7">7 dias</option>
-          </select>
-        </div>
+          <div class="field">
+            <label for="filter-period">Período</label>
+            <select id="filter-period">
+              <option value="30" selected>30 dias</option>
+              <option value="15">15 dias</option>
+              <option value="7">7 dias</option>
+            </select>
+          </div>
 
-        <div class="field">
-          <label for="filter-outlier">Outlier mínimo</label>
-          <select id="filter-outlier">
-            <option value="2" selected>2× ou mais</option>
-            <option value="3">3× ou mais</option>
-            <option value="5">5× ou mais</option>
-            <option value="10">10× ou mais</option>
-            <option value="1">1× (tudo)</option>
-          </select>
-        </div>
+          <div class="field">
+            <label for="filter-outlier">Outlier mínimo</label>
+            <select id="filter-outlier">
+              <option value="2" selected>2× ou mais</option>
+              <option value="3">3× ou mais</option>
+              <option value="5">5× ou mais</option>
+              <option value="10">10× ou mais</option>
+              <option value="1">1× (tudo)</option>
+            </select>
+          </div>
 
-        <div class="field">
-          <label for="filter-subs">Tamanho do canal</label>
-          <select id="filter-subs">
-            <option value="" selected>Qualquer</option>
-            <option value="10000">Até 10 mil</option>
-            <option value="50000">Até 50 mil</option>
-            <option value="100000">Até 100 mil</option>
-            <option value="250000">Até 250 mil</option>
-          </select>
-        </div>
+          <div class="field">
+            <label for="filter-subs">Tamanho do canal</label>
+            <select id="filter-subs">
+              <option value="" selected>Qualquer</option>
+              <option value="10000">Até 10 mil</option>
+              <option value="50000">Até 50 mil</option>
+              <option value="100000">Até 100 mil</option>
+              <option value="250000">Até 250 mil</option>
+            </select>
+          </div>
 
-        <div class="field field--sort">
-          <label for="sort-select">Ordenar por</label>
-          <select id="sort-select">
-            <option value="outlier" selected>Maior outlier</option>
-            <option value="vpd">Mais views/dia</option>
-            <option value="views">Mais views</option>
-            <option value="recent">Mais recentes</option>
-          </select>
-        </div>
+          <div class="field field--sort">
+            <label for="sort-select">Ordenar por</label>
+            <select id="sort-select">
+              <option value="outlier" selected>Maior outlier</option>
+              <option value="vpd">Mais views/dia</option>
+              <option value="views">Mais views</option>
+              <option value="recent">Mais recentes</option>
+            </select>
+          </div>
 
-        <button id="clear-filters" class="btn-ghost" type="button" hidden>Limpar filtros</button>
-      </form>
+          <button id="clear-filters" class="btn-ghost" type="button" hidden>Limpar filtros</button>
+        </form>
+      </div>
+
+      <div class="feed-head">
+        <p id="feed-count" class="feed-count"></p>
+      </div>
 
       <div id="video-grid" class="video-grid" aria-live="polite"></div>
 
-      <button id="load-more" class="btn-ghost" type="button" hidden>Carregar mais</button>
+      <button id="load-more" class="btn-ghost btn-load" type="button" hidden>
+        Carregar mais sinais
+        <svg class="btn-arrow" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+          <path d="M12 5v14"/>
+          <path d="M6 13l6 6 6-6"/>
+        </svg>
+      </button>
     </section>
 
     <section id="view-nichos" class="view" aria-label="Nichos" hidden>
@@ -118,7 +166,10 @@
     </section>
 
     <section id="view-salvos" class="view" aria-label="Salvos" hidden>
-      <h1>Salvos</h1>
+      <header class="view-head">
+        <h1>Salvos</h1>
+        <p>Sua lista de referências para rever e adaptar depois.</p>
+      </header>
       <div class="saved-bar">
         <p id="saved-hint"></p>
         <button id="restore-hidden" class="btn-ghost" type="button" hidden></button>
@@ -130,6 +181,8 @@
   <footer class="site-footer">
     <p>Dados públicos do YouTube Data API v3 · Conteúdo em inglês, canais com 5 mil+ inscritos e vídeos com 25 mil+ views · Radar pessoal</p>
   </footer>
+
+  <p id="live-region" class="sr-only" aria-live="polite" aria-atomic="true"></p>
 
   <script src="data/radar-data.js"></script>
   <script src="radar-core.js"></script>

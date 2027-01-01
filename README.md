@@ -1,6 +1,6 @@
 # Radar
 
-O **Radar** é um painel estático que caça vídeos em alta (outliers) em 10 nichos dark/faceless no YouTube dos EUA, em inglês. Todos os dias, um pipeline em Node.js consulta a YouTube Data API v3, calcula o quanto cada vídeo performou acima do normal do próprio canal e grava o resultado em `data/radar-data.js`. O site (HTML/CSS/JS puro, tema escuro, 100% em pt-BR) lê esse arquivo e mostra as abas **Radar**, **Nichos** e **Salvos** — sem build, sem framework e sem custo.
+O **Radar** é um painel estático que caça vídeos em alta (outliers) em 13 nichos dark/faceless no YouTube dos EUA, em inglês. Todos os dias, um pipeline em Node.js consulta a YouTube Data API v3, calcula o quanto cada vídeo performou acima do normal do próprio canal e grava o resultado em `data/radar-data.js`. O site (HTML/CSS/JS puro, tema escuro, 100% em pt-BR) lê esse arquivo e mostra as abas **Radar**, **Nichos** e **Salvos** — sem build, sem framework e sem custo.
 
 > Uso pessoal. O Radar apenas organiza dados públicos da YouTube Data API v3 (títulos, canais, visualizações, curtidas, comentários e metadados públicos); não baixa vídeos nem interfere em anúncios ou direitos autorais. Respeite os Termos de Serviço do YouTube.
 
@@ -112,7 +112,7 @@ Edite `pipeline/niches.json` e acrescente um objeto em `niches`:
 ```
 
 - `id` é único e vira o identificador do nicho no site e em `seeds.json`; `name` e `description` aparecem na aba Nichos.
-- `longQueries` precisa de pelo menos 2 buscas, `mediumQueries` de pelo menos 1 e `shortQueries` de pelo menos 1 (é o que o teste de configuração verifica hoje, junto com o total de 10 nichos — se adicionar ou remover nichos, ajuste também `tests/config.test.mjs`).
+- `longQueries` precisa de pelo menos 2 buscas, `mediumQueries` de pelo menos 1 e `shortQueries` de pelo menos 1 (é o que o teste de configuração verifica hoje, junto com o total de 13 nichos e um teto de 60 buscas por execução — se adicionar ou remover nichos, ajuste também `tests/config.test.mjs`).
 - Cada query gera uma chamada `search.list` (100 unidades de cota); buscas longas (mais de 20 min) e médias (4 a 20 min) olham os últimos 30 dias, e as de Shorts, os últimos 7 dias.
 - No topo de `pipeline/niches.json`, `blockedTitleTerms` lista termos que barram um vídeo pelo título/canal (hoje: `roblox`, `full movie`, `full film`, `nursery rhymes` e nomes de línguas/indústrias sul-asiáticas como `telugu`, `tamil`, `hindi`, `malayalam`, `bollywood`).
 
@@ -150,4 +150,4 @@ A YouTube Data API v3 dá 10.000 unidades por dia por projeto, de graça. O pipe
 - gasta **1 unidade** por chamada em `videos.list`, `channels.list` e `playlistItems.list` (até 50 ids por chamada);
 - tem uma **trava de orçamento de 9.500 unidades** por execução: ao atingir o limite, para antes de estourar e não sobrescreve o dataset (`partial: true`, saída com código 1).
 
-Com a configuração padrão (10 nichos × 4 buscas = 40 buscas), o custo das buscas é 4.000 unidades, sobrando folga para os detalhes de vídeos e canais (o run completo costuma ficar entre ~5.500 e ~6.500 unidades). Para acompanhar o consumo do último run, olhe `meta.quotaUsed` em `data/radar-data.js` ou a saída do workflow.
+Com a configuração padrão (13 nichos × 4 buscas = 52 buscas), o custo das buscas é 5.200 unidades; os detalhes de vídeos, canais e uploads somam algumas centenas e o run completo fica com folga abaixo da trava de 9.500. Para acompanhar o consumo do último run, olhe `meta.quotaUsed` em `data/radar-data.js` ou a saída do workflow.
