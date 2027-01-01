@@ -413,6 +413,12 @@ main:focus {
   font-weight: 600;
 }
 
+.chip-count {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.72;
+}
+
 /* ---- Filtros ------------------------------------------------------------- */
 
 .filters {
@@ -680,6 +686,227 @@ main:focus {
   }
 }
 
+/* ---- Cards de vídeo (Task 7) --------------------------------------------- */
+
+.card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background-color: var(--surface-1);
+  transition: transform 180ms var(--ease-out), border-color 180ms ease;
+}
+
+.card-thumb {
+  position: relative;
+  display: block;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: calc(var(--radius-card) - 1px) calc(var(--radius-card) - 1px) 0 0;
+  background-color: var(--surface-2);
+}
+
+.card-thumb:focus-visible {
+  outline-offset: -3px;
+}
+
+.card-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 180ms var(--ease-out);
+}
+
+.card-thumb--fallback {
+  background-image: radial-gradient(circle at 28% 18%, rgba(198, 242, 78, 0.1), transparent 58%),
+    linear-gradient(135deg, var(--surface-2) 0%, #0E1114 100%);
+}
+
+.card-thumb--fallback::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 48px;
+  height: 48px;
+  border: 1px solid var(--border-strong);
+  border-radius: 50%;
+  background-color: rgba(10, 11, 13, 0.6);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='M5.2 3.1v9.8L13.2 8 5.2 3.1Z' fill='%239BA3AF'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: center;
+  transform: translate(-50%, -50%);
+}
+
+.badge {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 1;
+  padding: 4px 8px;
+  border-radius: var(--radius-chip);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+
+.badge--normal {
+  background-color: rgba(10, 11, 13, 0.72);
+  color: var(--text);
+}
+
+.badge--strong {
+  background-color: var(--tier-strong);
+  color: #0A0B0D;
+}
+
+.badge--explosive {
+  background-color: var(--tier-explosive);
+  color: #0A0B0D;
+}
+
+.card-dur {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  z-index: 1;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background-color: rgba(0, 0, 0, 0.72);
+  color: var(--text);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+}
+
+.card-short {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 1;
+  padding: 3px 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background-color: var(--surface-2);
+  color: var(--text);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  line-height: 1.2;
+}
+
+.card-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 14px;
+}
+
+.card-title {
+  display: -webkit-box;
+  margin: -4px;
+  padding: 4px;
+  overflow: hidden;
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.card-title a {
+  border-radius: 4px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.card-channel,
+.card-metrics {
+  min-width: 0;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.card-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 4px;
+}
+
+.card-metrics span + span::before {
+  content: "·";
+  margin-right: 4px;
+}
+
+.card-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: auto;
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-chip);
+  background-color: var(--surface-2);
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.tag--more {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.card-enter {
+  animation: card-in 220ms var(--ease-out) both;
+  animation-delay: calc(var(--i, 0) * 40ms);
+}
+
+@keyframes card-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes card-fade {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
 /* ---- Footer -------------------------------------------------------------- */
 
 .site-footer {
@@ -722,14 +949,6 @@ main:focus {
     font-size: 12px;
   }
 
-  .chips {
-    flex-wrap: nowrap;
-    margin-right: calc(-1 * var(--pad-x));
-    margin-left: calc(-1 * var(--pad-x));
-    padding-right: var(--pad-x);
-    padding-left: var(--pad-x);
-  }
-
   .stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -744,7 +963,22 @@ main:focus {
   }
 }
 
+@media (max-width: 639px) {
+  .chips {
+    flex-wrap: nowrap;
+    margin-right: calc(-1 * var(--pad-x));
+    margin-left: calc(-1 * var(--pad-x));
+    padding-right: var(--pad-x);
+    padding-left: var(--pad-x);
+  }
+}
+
 @media (min-width: 640px) {
+  .chips {
+    flex-wrap: wrap;
+    overflow-x: visible;
+  }
+
   .video-grid,
   .niches-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -816,6 +1050,15 @@ main:focus {
     background-color: #d4ff66;
     border-color: #d4ff66;
   }
+
+  .card:hover {
+    transform: translateY(-2px);
+    border-color: var(--border-strong);
+  }
+
+  .card:hover .card-thumb img {
+    transform: scale(1.03);
+  }
 }
 
 /* ---- Movimento reduzido -------------------------------------------------- */
@@ -825,8 +1068,13 @@ main:focus {
   .tab,
   .chip,
   .btn-primary,
-  .btn-ghost {
+  .btn-ghost,
+  .card {
     transition: opacity 120ms linear;
+  }
+
+  .card-thumb img {
+    transition: none;
   }
 
   .skip-link {
@@ -843,5 +1091,15 @@ main:focus {
   .skeleton {
     background-image: none;
     animation: none;
+  }
+
+  .card:hover,
+  .card:hover .card-thumb img {
+    transform: none;
+  }
+
+  .card-enter {
+    animation-name: card-fade;
+    animation-delay: 0ms;
   }
 }
