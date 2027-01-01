@@ -14,6 +14,7 @@ test('niches.json tem só animação ativa (2D e 3D), buscas de canal e termos b
   for (const term of [
     'how to make', 'how i make', 'tutorial', 'claude', 'antigravity', 'make viral',
     'masha and the bear', 'shinchan', 'doraemon', 'gilla', 'telugu',
+    'audiobook', 'read aloud', 'ai slop', 'brainrot', 'bluey', 'stories for kids', 'demonetized', 'birbal',
   ]) {
     assert.ok(blocked.has(term), `termo bloqueado ausente: ${term}`);
   }

@@ -3,7 +3,8 @@
     "roblox", "full movie", "full film", "nursery rhymes",
     "telugu", "tamil", "hindi", "malayalam", "kannada", "bengali", "marathi", "punjabi", "urdu", "bollywood", "tollywood", "kollywood",
     "how to make", "how i make", "tutorial", "claude", "antigravity", "midjourney", "make viral", "prompt", "plugin", "plug in",
-    "masha and the bear", "mashaandthebear", "shinchan", "doraemon", "cocomelon", "peppa pig", "paw patrol", "gilla"
+    "masha and the bear", "mashaandthebear", "shinchan", "doraemon", "cocomelon", "peppa pig", "paw patrol", "gilla",
+    "audiobook", "read aloud", "ai slop", "free skill", "brainrot", "bluey", "stories for kids", "demonetized", "birbal"
   ],
   "niches": [
     {
@@ -24,7 +25,17 @@
         "animated sci fi story",
         "animated survival story",
         "stickman animated story",
-        "animated folklore story"
+        "animated folklore story",
+        "animated history",
+        "2d animated history",
+        "3d animated mythology",
+        "animated dark story",
+        "animated folk horror",
+        "animated urban legend",
+        "animated war story",
+        "animated true crime story",
+        "animated legend story",
+        "animated historical story"
       ],
       "mediumQueries": [
         "animated story",
@@ -36,7 +47,10 @@
         "animated crime story",
         "animated biography",
         "animated folk tale",
-        "animated bedtime story"
+        "animated mystery short film",
+        "animated horror short film",
+        "animated sci fi short film",
+        "animated survival short story"
       ],
       "shortQueries": [
         "animated shorts",
