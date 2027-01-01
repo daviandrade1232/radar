@@ -83,6 +83,24 @@ export function createYouTubeClient({ apiKey, fetchFn = fetch, budget = 9500, lo
       return (data?.items ?? []).map((item) => item?.id?.videoId).filter(Boolean);
     },
 
+    async searchChannels({ query }) {
+      const data = await call(
+        'search',
+        {
+          part: 'snippet',
+          type: 'channel',
+          q: query,
+          maxResults: 50,
+          regionCode: 'US',
+          relevanceLanguage: 'en',
+        },
+        SEARCH_COST,
+      );
+      return (data?.items ?? [])
+        .map((item) => item?.id?.channelId ?? item?.snippet?.channelId)
+        .filter(Boolean);
+    },
+
     async getVideos(ids) {
       return getByIds('videos', ids);
     },

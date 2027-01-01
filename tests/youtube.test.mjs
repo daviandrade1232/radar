@@ -27,6 +27,28 @@ test('searchVideos monta a URL certa, devolve ids e custa 100 unidades', async (
   })) assert.equal(u.searchParams.get(k), v, k);
 });
 
+test('searchChannels monta a URL certa, devolve ids de canal e custa 100 unidades', async () => {
+  const f = fakeFetch(() => ({
+    items: [
+      { id: { channelId: 'UC1' } },
+      { snippet: { channelId: 'UC2' } },
+      { id: {} },
+    ],
+  }));
+  const c = createYouTubeClient({ apiKey: 'K', fetchFn: f });
+  const ids = await c.searchChannels({ query: 'animated history' });
+  assert.deepEqual(ids, ['UC1', 'UC2']);
+  assert.equal(c.unitsUsed(), 100);
+  const u = new URL(f.calls[0]);
+  assert.equal(`${u.origin}${u.pathname}`, 'https://www.googleapis.com/youtube/v3/search');
+  for (const [k, v] of Object.entries({
+    part: 'snippet', type: 'channel', q: 'animated history', maxResults: '50',
+    regionCode: 'US', relevanceLanguage: 'en', key: 'K',
+  })) assert.equal(u.searchParams.get(k), v, k);
+  assert.equal(u.searchParams.get('publishedAfter'), null);
+  assert.equal(u.searchParams.get('videoDuration'), null);
+});
+
 test('getVideos e getChannels quebram em lotes de 50 e custam 1 por lote', async () => {
   const f = fakeFetch((url) => ({ items: [{ id: new URL(url).searchParams.get('id').slice(0, 2) }] }));
   const c = createYouTubeClient({ apiKey: 'K', fetchFn: f });
