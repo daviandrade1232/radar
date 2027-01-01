@@ -53,15 +53,21 @@ function channel(id, { subs, uploads, country }) {
   };
 }
 
-function fakeFetch({ searchResults = {}, videos = {}, channels = {}, playlists = {} }) {
+function fakeFetch({ searchResults = {}, channelSearchResults = {}, videos = {}, channels = {}, playlists = {} }) {
   const calls = [];
   const fn = async (url) => {
     const u = new URL(url);
     calls.push(u);
     let items = [];
     if (u.pathname.endsWith('/search')) {
-      const ids = searchResults[u.searchParams.get('q')] ?? [];
-      items = ids.map((videoId) => ({ id: { videoId } }));
+      const query = u.searchParams.get('q');
+      if (u.searchParams.get('type') === 'channel') {
+        const ids = channelSearchResults[query] ?? [];
+        items = ids.map((channelId) => ({ id: { channelId } }));
+      } else {
+        const ids = searchResults[query] ?? [];
+        items = ids.map((videoId) => ({ id: { videoId } }));
+      }
     } else if (u.pathname.endsWith('/videos')) {
       const ids = (u.searchParams.get('id') ?? '').split(',').filter(Boolean);
       items = ids.map((id) => videos[id]).filter(Boolean);
@@ -215,6 +221,77 @@ test('canal semente: uploads recentes viram candidatos e entram no feed; cota 30
   assert.deepEqual(data.meta.totals, { videos: 1, outliers3x: 1, channels: 1, niches: 1 });
 });
 
+test('busca de canal descobre canal pequeno, ignora gigante e puxa uploads recentes (cota 103)', async () => {
+  const niche = {
+    id: 'animation',
+    name: 'Animação 2D & 3D',
+    description: 'a',
+    longQueries: [],
+    mediumQueries: [],
+    shortQueries: [],
+    channelQueries: ['animated story channel'],
+  };
+  const fetchFn = fakeFetch({
+    channelSearchResults: { 'animated story channel': ['C7', 'Cbig'] },
+    channels: {
+      C7: channel('C7', { subs: 15000, uploads: 'UU7', country: 'US' }),
+      Cbig: channel('Cbig', { subs: 500000, uploads: 'UUbig', country: 'US' }),
+    },
+    playlists: { UU7: ['c1', 'u71', 'u72'] },
+    videos: {
+      c1: video('c1', 'C7', { daysAgo: 3, views: 300000, duration: 'PT10M', title: 'Animated Story Viral' }),
+      u71: video('u71', 'C7', { daysAgo: 10, views: 10000, duration: 'PT10M' }),
+      u72: video('u72', 'C7', { daysAgo: 11, views: 20000, duration: 'PT10M' }),
+    },
+  });
+
+  const { data, quotaUsed, partial } = await runPipeline({
+    apiKey: 'K',
+    fetchFn,
+    nowMs: NOW,
+    niches: { niches: [niche] },
+    seeds: [],
+  });
+
+  assert.equal(partial, false);
+  assert.equal(quotaUsed, 103);
+  assert.deepEqual(data.videos.map((v) => v.id), ['c1']);
+  const [c1] = data.videos;
+  assert.equal(c1.outlier, 20);
+  assert.equal(c1.niche, 'animation');
+  assert.equal(c1.channelSubs, 15000);
+  assert.equal(c1.title, 'Animated Story Viral');
+  assert.deepEqual(data.meta.totals, { videos: 1, outliers3x: 1, channels: 1, niches: 1 });
+  assert.ok(fetchFn.calls.some((u) => u.pathname.endsWith('/search') && u.searchParams.get('type') === 'channel'));
+  assert.ok(!fetchFn.calls.some((u) => u.searchParams.get('playlistId') === 'UUbig'));
+});
+
+test('orçamento estourado no meio das buscas de canal: partial com o que coletou e sem vídeos', async () => {
+  const niche = {
+    id: 'animation',
+    name: 'Animação 2D & 3D',
+    description: 'a',
+    longQueries: [],
+    mediumQueries: [],
+    shortQueries: [],
+    channelQueries: ['q1', 'q2'],
+  };
+  const fetchFn = fakeFetch({ channelSearchResults: { q1: ['C1'] } });
+  const { data, quotaUsed, partial } = await runPipeline({
+    apiKey: 'K',
+    fetchFn,
+    nowMs: NOW,
+    budget: 150,
+    niches: { niches: [niche] },
+    seeds: [],
+  });
+
+  assert.equal(partial, true);
+  assert.equal(quotaUsed, 100);
+  assert.deepEqual(data.videos, []);
+  assert.deepEqual(data.meta.totals, { videos: 0, outliers3x: 0, channels: 0, niches: 0 });
+});
+
 test('filtra idioma/região, termos bloqueados e piso de audiência', async () => {
   const niche = {
     id: 'space',
@@ -237,7 +314,7 @@ test('filtra idioma/região, termos bloqueados e piso de audiência', async () =
       audioHindi: video('audioHindi', 'Cx', { daysAgo: 5, views: 500000, duration: 'PT10M', audioLanguage: 'hi' }),
       lowCountry: video('lowCountry', 'ClowCountry', { daysAgo: 5, views: 500000, duration: 'PT10M', title: 'Space Documentary' }),
       lowSubs: video('lowSubs', 'ClowSubs', { daysAgo: 5, views: 500000, duration: 'PT10M', title: 'Space Story' }),
-      lowViews: video('lowViews', 'ClowViews', { daysAgo: 5, views: 24999, duration: 'PT10M', title: 'Space Facts' }),
+      lowViews: video('lowViews', 'ClowViews', { daysAgo: 5, views: 9999, duration: 'PT10M', title: 'Space Facts' }),
       uok1: video('uok1', 'Cok', { daysAgo: 10, views: 100000, duration: 'PT10M' }),
       uok2: video('uok2', 'Cok', { daysAgo: 11, views: 100000, duration: 'PT10M' }),
       uok3: video('uok3', 'Cok', { daysAgo: 12, views: 100000, duration: 'PT10M' }),

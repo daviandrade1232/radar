@@ -155,6 +155,7 @@ export async function runPipeline({
 
   const longPublishedAfter = isoDaysAgo(nowMs, DATASET_WINDOW_DAYS);
   const shortPublishedAfter = isoDaysAgo(nowMs, SHORT_SEARCH_WINDOW_DAYS);
+  const discoveredNiches = new Map(); // channelId -> Set(nicheId)
   let searchesCompleted = true;
   try {
     for (const niche of cfg.niches ?? []) {
@@ -181,6 +182,13 @@ export async function runPipeline({
           videoDuration: 'short',
         });
         for (const id of ids) addCandidate(id, niche.id);
+      }
+      for (const query of niche.channelQueries ?? []) {
+        const ids = await client.searchChannels({ query });
+        for (const channelId of ids) {
+          if (!discoveredNiches.has(channelId)) discoveredNiches.set(channelId, new Set());
+          discoveredNiches.get(channelId).add(niche.id);
+        }
       }
     }
   } catch (err) {
@@ -218,18 +226,24 @@ export async function runPipeline({
     // Descarta cedo (antes de buscar canais/uploads) o que não é do público-alvo.
     for (const id of rejectedEarly) candidates.delete(id);
 
-    // 4. Canais: sementes primeiro, depois canais dos candidatos ainda não vistos
+    // 4. Canais: sementes e canais descobertos primeiro, depois canais dos candidatos ainda não vistos
     const channelIds = [];
     const seenChannels = new Set();
-    const seedNiches = new Map();
+    const linkedNiches = new Map();
+    const linkChannel = (channelId, nicheId) => {
+      if (!linkedNiches.has(channelId)) linkedNiches.set(channelId, new Set());
+      linkedNiches.get(channelId).add(nicheId);
+      if (!seenChannels.has(channelId)) {
+        seenChannels.add(channelId);
+        channelIds.push(channelId);
+      }
+    };
     for (const seed of seedList ?? []) {
       if (!seed?.id) continue;
-      if (!seedNiches.has(seed.id)) seedNiches.set(seed.id, new Set());
-      seedNiches.get(seed.id).add(seed.niche);
-      if (!seenChannels.has(seed.id)) {
-        seenChannels.add(seed.id);
-        channelIds.push(seed.id);
-      }
+      linkChannel(seed.id, seed.niche);
+    }
+    for (const [channelId, nicheIds] of discoveredNiches) {
+      for (const nicheId of nicheIds) linkChannel(channelId, nicheId);
     }
     for (const entry of candidates.values()) {
       const channelId = entry.base?.channelId;
@@ -252,8 +266,12 @@ export async function runPipeline({
           const channelSubs = numberOrNull(ch.statistics?.subscriberCount);
           const channelCountry = ch.snippet?.country ?? null;
           const uploadsPlaylistId = ch.contentDetails?.relatedPlaylists?.uploads;
-          // Canal fora do alvo (país ou fora da faixa de inscritos) não precisa de uploads: tudo dele será descartado.
+          // Canal fora do alvo (título reprovado, país ou fora da faixa de inscritos) não precisa de uploads: tudo dele será descartado.
+          const channelTitle = ch.snippet?.title ?? '';
+          const channelContentRejected =
+            contentRejectReason({ title: channelTitle, channelTitle }, blockedTerms) !== null;
           const ineligibleChannel =
+            channelContentRejected ||
             countryRejectReason(channelCountry) !== null ||
             !(Number.isFinite(channelSubs) && channelSubs >= MIN_CHANNEL_SUBS && channelSubs <= MAX_CHANNEL_SUBS);
           let uploads = [];
@@ -264,18 +282,18 @@ export async function runPipeline({
           }
           processedChannels.set(channelId, { uploads, channelSubs, channelCountry });
 
-          const seedSet = seedNiches.get(channelId);
-          if (seedSet) {
+          const linkedSet = linkedNiches.get(channelId);
+          if (linkedSet) {
             for (const upload of uploads) {
               if (ageInDays(upload.publishedAt, nowMs) > DATASET_WINDOW_DAYS) continue;
               const existing = candidates.get(upload.id);
               if (existing) {
-                for (const nicheId of seedSet) existing.niches.add(nicheId);
+                for (const nicheId of linkedSet) existing.niches.add(nicheId);
                 if (!existing.base) existing.base = baseFromUpload(upload);
               } else {
                 candidates.set(upload.id, {
                   base: baseFromUpload(upload),
-                  niches: new Set(seedSet),
+                  niches: new Set(linkedSet),
                 });
               }
             }
