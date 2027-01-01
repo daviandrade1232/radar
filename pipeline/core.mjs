@@ -14,7 +14,8 @@ export const ENGLISH_COUNTRIES = new Set([
   'US', 'GB', 'CA', 'AU', 'NZ', 'IE', 'ZA', 'SG', 'PH', 'NG', 'KE', 'GH',
 ]);
 
-// Palavras que, sozinhas no título, indicam conteúdo em hindi/urdu (Hinglish).
+// Palavras que, sozinhas no título/canal, indicam conteúdo em hindi/urdu ou
+// outras línguas sul-asiáticas romanizadas (Hinglish, Tanglish, Tenglish etc.).
 const HINGLISH_MARKERS = new Set([
   'hai', 'hain', 'nahi', 'nahin', 'kya', 'kyun', 'kyon', 'kaise', 'kab', 'kahan', 'wala', 'wali', 'wale',
   'walon', 'gayab', 'pahunche', 'kholna', 'kholo', 'khologe', 'sarkari', 'yojana', 'rupaye', 'paise', 'bharat',
@@ -27,6 +28,9 @@ const HINGLISH_MARKERS = new Set([
   'masjid', 'bhagwan', 'khuda', 'jaadu', 'tantrik', 'shraap', 'shaap', 'hindi', 'krodh', 'loot', 'chori', 'dhoka',
   'ka', 'ki', 'ke', 'ko', 'ye', 'wo', 'ek', 'bhale', 'samne', 'peeche', 'kiska', 'kisne', 'kaati', 'jaata', 'dekhein',
   'larka', 'ladke', 'chaaron', 'patang', 'pehelwan', 'patle', 'rassa', 'kashi', 'sachi', 'sach',
+  // romanizações de tâmil/telugu/malaiala que aparecem em Shorts da Índia
+  'yedi', 'irundhu', 'varaikkum', 'eppadi', 'aagudhu', 'epdi', 'ippo', 'ippudu', 'unnaru', 'unnadu', 'cheppadu',
+  'bagundi', 'chala', 'koncham', 'kooda', 'venum', 'kadhai', 'katha', 'bhaiya', 'bhai',
 ]);
 
 // Palavras de espanhol/português/italiano/francês/alemão que aparecem em títulos
@@ -40,14 +44,19 @@ const NON_ENGLISH_LATIN_MARKERS = new Set([
   'asi', 'así', 'aqui', 'aquí', 'alli', 'allí', 'ahora', 'despues', 'después', 'antes', 'mejor', 'peor', 'grande',
   'nuevo', 'nueva', 'primera', 'primer', 'ultimo', 'último', 'última', 'tengo', 'quiero', 'sobrevivir', 'museo',
   'caso', 'sociedad', 'pesadillas', 'cambio', 'relación', 'relacion', 'consiguió', 'consiguio', 'tuvo', 'sostener',
-  'pidió', 'pidio', 'amigo', 'segundo', 'historias', 'animadas', 'burlo', 'burlarme', 'falsa',
+  'pidió', 'pidio', 'amigo', 'segundo', 'historias', 'animadas', 'burlo', 'burlarme', 'falsa', 'abismo', 'cósmico',
+  'cosmico', 'mundo', 'historia', 'ciencia', 'ciencias', 'documental', 'documentales', 'misterio', 'misterios',
+  'noche', 'estrellas', 'universo', 'planeta', 'espacio', 'miedo', 'oscuro', 'oscura', 'secreto', 'secretos',
+  'secreta', 'leyenda', 'leyendas', 'muerte', 'fuego', 'tierra',
   // português
   'nao', 'não', 'uma', 'dois', 'duas', 'mais', 'dos', 'das', 'ao', 'aos', 'sao', 'são', 'sou', 'está', 'estao',
   'estão', 'ser', 'ter', 'foi', 'tem', 'têm', 'pelo', 'pela', 'pelos', 'pelas', 'esse', 'essa', 'isso', 'isto',
   'aquele', 'aquela', 'ele', 'ela', 'eles', 'elas', 'voce', 'você', 'vocês', 'nós', 'eu', 'tudo', 'sempre',
   'quando', 'onde', 'quem', 'então', 'entao', 'tambem', 'também', 'só', 'ja', 'já', 'muito', 'muita', 'muitos',
   'muitas', 'melhor', 'pior', 'novo', 'nova', 'depois', 'agora', 'aqui', 'assim', 'ate', 'até', 'sem', 'minha',
-  'meu', 'nossa', 'nosso', 'mão', 'mao', 'cidade', 'gigante', 'falta', 'dedo', 'fechar',
+  'meu', 'nossa', 'nosso', 'mão', 'mao', 'cidade', 'gigante', 'falta', 'dedo', 'fechar', 'mistério', 'mistérios',
+  'história', 'ciência', 'noite', 'estrelas', 'espaço', 'medo', 'escuro', 'escura', 'segredo', 'segredos', 'lenda',
+  'lendas', 'documentário', 'documentários',
   // italiano
   'che', 'chi', 'della', 'delle', 'dei', 'degli', 'sono', 'anche', 'molto', 'questo', 'questa', 'quello', 'quella',
   'perché', 'perche', 'dove', 'vedi', 'guarda', 'piedi',
@@ -145,8 +154,8 @@ export function contentRejectReason(base, blockedTerms = []) {
   if (hasNonLatinLetters(base?.title) || hasNonLatinLetters(base?.channelTitle)) return 'script';
   if (isBlockedTitle(base?.title, blockedTerms) || isBlockedTitle(base?.channelTitle, blockedTerms)) return 'blocked';
   if (isNonEnglishLanguage(base?.defaultAudioLanguage) || isNonEnglishLanguage(base?.defaultLanguage)) return 'language';
-  if (isLikelyHinglish(base?.title)) return 'hinglish';
-  if (isLikelyNonEnglishLatin(base?.title)) return 'otherLanguage';
+  if (isLikelyHinglish(base?.title) || isLikelyHinglish(base?.channelTitle)) return 'hinglish';
+  if (isLikelyNonEnglishLatin(base?.title) || isLikelyNonEnglishLatin(base?.channelTitle)) return 'otherLanguage';
   return null;
 }
 

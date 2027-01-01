@@ -97,11 +97,14 @@ test('filtros de idioma: escrita não latina, hinglish, outros idiomas em latim 
   assert.equal(hasNonLatinLetters('अंतरिक्ष की बातें'), true);
 
   assert.equal(isLikelyHinglish('Raat Ko Darwaza Mat Kholna! Kahani'), true);
+  assert.equal(isLikelyHinglish('Rented House vs Own House Yedi Better?'), true);
+  assert.equal(isLikelyHinglish('Bucket-la irundhu Submarine varaikkum! Submarine eppadi work aagudhu?'), true);
   assert.equal(isLikelyHinglish('The Hospital Monster Was Secretly Saving Patients!'), false);
   assert.equal(isLikelyHinglish('Try me'), false);
   assert.equal(isLikelyHinglish('How to Make Smoke at Home Using Science!'), false);
 
   assert.equal(isLikelyNonEnglishLatin('Como SOBREVIVIR a una BOMBA NUCLEAR'), true);
+  assert.equal(isLikelyNonEnglishLatin('Abismo Cósmico'), true);
   assert.equal(isLikelyNonEnglishLatin('He Went to Space. Then His Country Disappeared'), false);
   assert.equal(isLikelyNonEnglishLatin('Space Documentary from India'), false);
 
@@ -126,7 +129,10 @@ test('contentRejectReason, countryRejectReason e audienceRejectReason', () => {
   assert.equal(contentRejectReason({ ...ok, defaultAudioLanguage: 'hi' }, []), 'language');
   assert.equal(contentRejectReason({ ...ok, defaultAudioLanguage: null, defaultLanguage: 'es' }, []), 'language');
   assert.equal(contentRejectReason({ ...ok, title: 'Raat Ko Darwaza Mat Kholna! Kahani' }, []), 'hinglish');
+  assert.equal(contentRejectReason({ ...ok, channelTitle: 'Your Abhi Bhaiya' }, []), 'hinglish');
   assert.equal(contentRejectReason({ ...ok, title: 'Como SOBREVIVIR a una BOMBA NUCLEAR' }, []), 'otherLanguage');
+  assert.equal(contentRejectReason({ ...ok, channelTitle: 'Abismo Cósmico' }, []), 'otherLanguage');
+  assert.equal(contentRejectReason({ ...ok, channelTitle: 'Knowledge Donor Telugu' }, ['telugu']), 'blocked');
 
   assert.equal(countryRejectReason('US'), null);
   assert.equal(countryRejectReason('gb'), null);

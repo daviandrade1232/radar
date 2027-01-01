@@ -96,7 +96,7 @@ O site é 100% estático: não há servidor nem backend. O "robô" é o workflow
 
 ### 8.2 Configuração: nichos, queries e sementes
 
-`pipeline/niches.json` — começa com **10 nichos** (baseados em dados de breakouts faceless de nov/dez 2026). Cada nicho tem `id`, `name` (pt-BR), `description` (1 linha, pt-BR) e queries em inglês: **2 buscas de vídeos longos (> 20 min) + 1 busca de vídeos médios (4–20 min) + 1 busca de Shorts**. O topo do arquivo tem `blockedTitleTerms`, termos que barram um vídeo pelo título/canal (revisão de 2027-01-01: `roblox`, `full movie`, `full film`, `nursery rhymes`).
+`pipeline/niches.json` — começa com **10 nichos** (baseados em dados de breakouts faceless de nov/dez 2026). Cada nicho tem `id`, `name` (pt-BR), `description` (1 linha, pt-BR) e queries em inglês: **2 buscas de vídeos longos (> 20 min) + 1 busca de vídeos médios (4–20 min) + 1 busca de Shorts**. O topo do arquivo tem `blockedTitleTerms`, termos que barram um vídeo pelo título/canal (revisão de 2027-01-01: `roblox`, `full movie`, `full film`, `nursery rhymes` e nomes de línguas/indústrias sul-asiáticas como `telugu`, `tamil`, `hindi`, `malayalam`, `bollywood`).
 
 | id | Nome (pt-BR) | Exemplos de queries (long / short) |
 |---|---|---|
@@ -126,6 +126,7 @@ Parâmetros das buscas: `type=video`, `maxResults=50`, janela de publicação de
    - `playlistItems.list` na uploads playlist (até 50 itens) → ids de uploads recentes.
    - `videos.list` nesses ids (lotes de 50) → views/duração/data dos uploads recentes (a base do baseline).
    - Canais já processados no mesmo run não são buscados de novo.
+   - Canais com país fora da lista de língua inglesa ou menos de 5.000 inscritos não têm uploads buscados (tudo deles será descartado — economiza cota).
 4. **Travas de segurança:** o script soma uma **estimativa de unidades por chamada** (`search.list`=100, demais=1) e para de fazer chamadas antes de ultrapassar **9.500 unidades/dia**. Se a API devolver erro de cota (`quotaExceeded`), o run termina de forma limpa com log claro. O total usado vai para o `meta` e para o log/summary do Actions.
 5. **Sementes:** até 100 canais semente/dia (+ uploads desde os últimos 30 dias) — cabe no orçamento restante.
 
@@ -146,9 +147,9 @@ Para cada vídeo candidato:
 - Entram em `data/radar-data.js` os vídeos **publicados nos últimos 30 dias** com **`outlier ≥ 2`**.
 - **Filtros de entrada (revisão de 2027-01-01 — "gringa" de verdade):** o feed é só de conteúdo em inglês e de canais com tração mínima. Ficam fora:
   - título ou canal com letras fora do alfabeto latino (hindi, árabe, cirílico etc.);
-  - título com termos bloqueados (`blockedTitleTerms` de `niches.json`);
+  - título ou canal com termos bloqueados (`blockedTitleTerms` de `niches.json`);
   - vídeo cujo `defaultAudioLanguage`/`defaultLanguage` declarado não comece com `en`;
-  - título em Hinglish (marcadores como `hai`, `nahi`, `kya`, `wala`, `kaise`, `hindi`…) ou em outro idioma latino (espanhol/português/italiano/francês/alemão — 2+ marcadores distintos);
+  - título ou nome do canal em Hinglish ou outras línguas sul-asiáticas romanizadas (marcadores como `hai`, `nahi`, `kya`, `wala`, `kaise`, `hindi`, `yedi`, `irundhu`, `eppadi`…) ou em outro idioma latino (espanhol/português/italiano/francês/alemão — 2+ marcadores distintos);
   - canal com `country` declarado fora da lista de países de língua inglesa (`US`, `GB`, `CA`, `AU`, `NZ`, `IE`, `ZA`, `SG`, `PH`, `NG`, `KE`, `GH`); canal sem país declarado passa;
   - canal com menos de **5.000 inscritos** (ou inscritos ocultos) ou vídeo com menos de **25.000 visualizações**.
   

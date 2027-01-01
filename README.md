@@ -114,7 +114,7 @@ Edite `pipeline/niches.json` e acrescente um objeto em `niches`:
 - `id` é único e vira o identificador do nicho no site e em `seeds.json`; `name` e `description` aparecem na aba Nichos.
 - `longQueries` precisa de pelo menos 2 buscas, `mediumQueries` de pelo menos 1 e `shortQueries` de pelo menos 1 (é o que o teste de configuração verifica hoje, junto com o total de 10 nichos — se adicionar ou remover nichos, ajuste também `tests/config.test.mjs`).
 - Cada query gera uma chamada `search.list` (100 unidades de cota); buscas longas (mais de 20 min) e médias (4 a 20 min) olham os últimos 30 dias, e as de Shorts, os últimos 7 dias.
-- No topo de `pipeline/niches.json`, `blockedTitleTerms` lista termos que barram um vídeo pelo título/canal (hoje: `roblox`, `full movie`, `full film`, `nursery rhymes`).
+- No topo de `pipeline/niches.json`, `blockedTitleTerms` lista termos que barram um vídeo pelo título/canal (hoje: `roblox`, `full movie`, `full film`, `nursery rhymes` e nomes de línguas/indústrias sul-asiáticas como `telugu`, `tamil`, `hindi`, `malayalam`, `bollywood`).
 
 ## Como adicionar um canal semente
 
@@ -140,7 +140,7 @@ Os testes cobrem configuração, cálculos do pipeline, cliente da API com trava
 
 - **Baseline do canal:** mediana de visualizações dos últimos até 15 uploads do mesmo canal e do mesmo formato (longo ou Short), publicados há pelo menos 48 h e excluindo o próprio vídeo candidato. São necessários pelo menos 3 vídeos elegíveis; senão o baseline é `null` e o vídeo não entra no feed.
 - **Outlier:** `round(views ÷ baseline, 2)`. É o múltiplo de desempenho acima do normal do canal — por exemplo, outlier `4.5` significa 4,5× a mediana do canal. Só entram vídeos publicados nos últimos 30 dias com outlier ≥ 2, ordenados por outlier (desempate: visualizações por dia e depois visualizações). Short é vídeo com duração ≤ 180 s.
-- **Filtros de entrada:** só conteúdo em inglês (título/canal em escrita latina, sem Hinglish ou outros idiomas, e idioma declarado do vídeo em inglês), de canais com país declarado nos EUA/Reino Unido/Canadá/Austrália/Nova Zelândia/Irlanda/África do Sul/Singapura/Filipinas/Nigéria/Quênia/Gana (ou país não declarado), com **≥ 5.000 inscritos** e vídeo com **≥ 25.000 visualizações**. Títulos com termos bloqueados (`blockedTitleTerms` em `niches.json`) ficam fora. Vídeos de canais com inscritos ocultos não entram (não dá para conferir o piso).
+- **Filtros de entrada:** só conteúdo em inglês (título **e** nome do canal em escrita latina, sem Hinglish/Tanglish/Tenglish romanizado ou outros idiomas, e idioma declarado do vídeo em inglês), de canais com país declarado nos EUA/Reino Unido/Canadá/Austrália/Nova Zelândia/Irlanda/África do Sul/Singapura/Filipinas/Nigéria/Quênia/Gana (ou país não declarado), com **≥ 5.000 inscritos** e vídeo com **≥ 25.000 visualizações**. Títulos e canais com termos bloqueados (`blockedTitleTerms` em `niches.json`) ficam fora. Vídeos de canais com inscritos ocultos não entram (não dá para conferir o piso).
 
 ## Cota diária da API
 

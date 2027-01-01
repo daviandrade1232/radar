@@ -1,5 +1,5 @@
 {
-  "blockedTitleTerms": ["roblox", "full movie", "full film", "nursery rhymes"],
+  "blockedTitleTerms": ["roblox", "full movie", "full film", "nursery rhymes", "telugu", "tamil", "hindi", "malayalam", "kannada", "bengali", "marathi", "punjabi", "urdu", "bollywood", "tollywood", "kollywood"],
   "niches": [
     {
       "id": "true-crime",
