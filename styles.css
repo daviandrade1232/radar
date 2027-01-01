@@ -575,7 +575,39 @@ main:focus {
   transform: scale(0.97);
 }
 
-/* ---- Salvos (estrutura; conteúdo na Task 8) ------------------------------ */
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background-color: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: color 160ms ease, border-color 160ms ease, transform 160ms var(--ease-out);
+}
+
+.icon-btn svg {
+  display: block;
+  width: 18px;
+  height: 18px;
+  pointer-events: none;
+}
+
+.icon-btn[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.icon-btn:active {
+  transform: scale(0.97);
+}
+
+/* ---- Salvos (Task 8) ----------------------------------------------------- */
 
 .saved-bar {
   display: flex;
@@ -856,8 +888,17 @@ main:focus {
 .card-tags {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 6px;
   margin-top: auto;
+}
+
+.card-actions {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 8px;
+  margin-left: auto;
 }
 
 .tag {
@@ -878,6 +919,10 @@ main:focus {
 .tag--more {
   flex: none;
   font-variant-numeric: tabular-nums;
+}
+
+.tag--muted {
+  border-style: dashed;
 }
 
 .card-enter {
@@ -905,6 +950,110 @@ main:focus {
   to {
     opacity: 1;
   }
+}
+
+/* ---- Nichos (Task 8) ----------------------------------------------------- */
+
+.niche-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background-color: var(--surface-1);
+}
+
+.niche-card h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+}
+
+.niche-desc,
+.niche-stats {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.niche-stats {
+  font-variant-numeric: tabular-nums;
+}
+
+.niche-top-label {
+  margin: 4px 0 0;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  line-height: 1.3;
+}
+
+.niche-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  border-radius: 8px;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.niche-thumb {
+  display: block;
+  flex: none;
+  width: 120px;
+  height: 68px;
+  overflow: hidden;
+  border-radius: 8px;
+  background-color: var(--surface-2);
+}
+
+.niche-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.niche-thumb--fallback {
+  background-color: var(--surface-2);
+}
+
+.niche-top .badge {
+  position: static;
+  flex: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.niche-top-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.niche-empty {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.niche-card .js-see-niche {
+  align-self: flex-start;
+  margin-top: auto;
 }
 
 /* ---- Footer -------------------------------------------------------------- */
@@ -971,6 +1120,11 @@ main:focus {
     padding-right: var(--pad-x);
     padding-left: var(--pad-x);
   }
+
+  .icon-btn {
+    width: 44px;
+    height: 44px;
+  }
 }
 
 @media (min-width: 640px) {
@@ -995,6 +1149,12 @@ main:focus {
 
 @media (min-width: 1024px) {
   .video-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1100px) {
+  .niches-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
@@ -1059,6 +1219,21 @@ main:focus {
   .card:hover .card-thumb img {
     transform: scale(1.03);
   }
+
+  .icon-btn:hover {
+    border-color: var(--border-strong);
+    color: var(--text);
+  }
+
+  .icon-btn[aria-pressed="true"]:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .niche-top:hover .niche-top-title {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
 }
 
 /* ---- Movimento reduzido -------------------------------------------------- */
@@ -1069,6 +1244,7 @@ main:focus {
   .chip,
   .btn-primary,
   .btn-ghost,
+  .icon-btn,
   .card {
     transition: opacity 120ms linear;
   }
@@ -1084,7 +1260,8 @@ main:focus {
   .tab:active,
   .chip:active,
   .btn-primary:active,
-  .btn-ghost:active {
+  .btn-ghost:active,
+  .icon-btn:active {
     transform: none;
   }
 

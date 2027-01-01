@@ -16,6 +16,21 @@
     salvos: '#/salvos',
   };
   const STALE_AFTER_MS = 36 * 60 * 60 * 1000;
+  const STORAGE_KEYS = {
+    saved: 'radar:saved',
+    hidden: 'radar:hidden',
+    savedItems: 'radar:saved-items',
+  };
+  const SAVE_LABEL = 'Salvar vídeo';
+  const UNSAVE_LABEL = 'Remover dos salvos';
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+  const BOOKMARK_ICON = ['M6 3.5h12a1 1 0 0 1 1 1V21l-7-4.5L5 21V4.5a1 1 0 0 1 1-1Z'];
+  const EYE_OFF_ICON = [
+    'M17.94 17.94A10.94 10.94 0 0 1 12 20C5 20 1 12 1 12a21.77 21.77 0 0 1 5.06-5.94',
+    'M9.9 4.24A10.94 10.94 0 0 1 12 4c7 0 11 8 11 8a21.8 21.8 0 0 1-3.16 4.19',
+    'M14.12 14.12a3 3 0 1 1-4.24-4.24',
+    'M1 1l22 22',
+  ];
 
   const defaultFilters = {
     niches: [],
@@ -289,8 +304,9 @@
     return found ? found.name : (id || '');
   }
 
-  function bindThumbnailFallback(img, thumb, videoId) {
+  function bindThumbnailFallback(img, thumb, videoId, fallbackClass) {
     const candidates = RadarCore.thumbnailCandidates(videoId);
+    const fallback = fallbackClass || 'card-thumb--fallback';
     let index = 0;
     let done = false;
 
@@ -300,7 +316,7 @@
       img.removeEventListener('load', onLoad);
       img.removeAttribute('src');
       img.hidden = true;
-      thumb.classList.add('card-thumb--fallback');
+      thumb.classList.add(fallback);
     }
 
     function advance() {
@@ -332,6 +348,35 @@
     img.addEventListener('error', onError);
     img.addEventListener('load', onLoad);
     img.src = candidates[0];
+  }
+
+  function createIcon(paths) {
+    const svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('width', '18');
+    svg.setAttribute('height', '18');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '1.75');
+    svg.setAttribute('stroke-linecap', 'round');
+    svg.setAttribute('stroke-linejoin', 'round');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('focusable', 'false');
+    paths.forEach(function (d) {
+      const path = document.createElementNS(SVG_NS, 'path');
+      path.setAttribute('d', d);
+      svg.appendChild(path);
+    });
+    return svg;
+  }
+
+  function createIconButton(extraClass, label, paths) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'icon-btn ' + extraClass;
+    button.setAttribute('aria-label', label);
+    button.appendChild(createIcon(paths));
+    return button;
   }
 
   function createCard(video, options) {
@@ -431,6 +476,39 @@
       more.textContent = '+' + extra;
       tags.appendChild(more);
     }
+
+    if (context === 'saved' && opts.stale) {
+      const staleTag = document.createElement('span');
+      staleTag.className = 'tag tag--muted';
+      staleTag.textContent = 'fora do radar atual';
+      tags.appendChild(staleTag);
+    }
+
+    const actions = document.createElement('div');
+    actions.className = 'card-actions';
+
+    const isSaved = state.savedIds.has(video.id);
+    const saveButton = createIconButton(
+      'js-save',
+      isSaved ? UNSAVE_LABEL : SAVE_LABEL,
+      BOOKMARK_ICON
+    );
+    saveButton.setAttribute('data-video-id', video.id);
+    saveButton.setAttribute('aria-pressed', isSaved ? 'true' : 'false');
+    saveButton.addEventListener('click', function () {
+      toggleSave(video);
+    });
+    actions.appendChild(saveButton);
+
+    if (context === 'radar') {
+      const hideButton = createIconButton('js-hide', 'Ocultar vídeo', EYE_OFF_ICON);
+      hideButton.addEventListener('click', function () {
+        toggleHidden(video.id);
+      });
+      actions.appendChild(hideButton);
+    }
+
+    tags.appendChild(actions);
     body.appendChild(tags);
 
     card.appendChild(body);
@@ -441,7 +519,16 @@
     const box = document.createElement('div');
     box.className = 'state-box';
     const text = document.createElement('p');
-    if (hasActiveFilters()) {
+    if (data.videos.length > 0 && state.hiddenIds.size > 0 && baseVideos().length === 0) {
+      text.textContent = 'Você ocultou todos os vídeos do radar.';
+      box.appendChild(text);
+      const restoreButton = document.createElement('button');
+      restoreButton.type = 'button';
+      restoreButton.className = 'btn-primary';
+      restoreButton.textContent = 'Restaurar ocultos';
+      restoreButton.addEventListener('click', restoreHidden);
+      box.appendChild(restoreButton);
+    } else if (hasActiveFilters()) {
       text.textContent = 'Nenhum vídeo encontrado com esses filtros.';
       box.appendChild(text);
       const button = document.createElement('button');
@@ -516,7 +603,6 @@
     if (searchEl) searchEl.focus({ preventScroll: true });
   }
 
-  // Esqueleto: a Task 8 liga o badge à persistência de salvos.
   function updateSavedBadge() {
     if (!savedBadgeEl) return;
     const count = state.savedIds.size;
@@ -572,6 +658,277 @@
     }
   }
 
+  // ---- Persistência local e ações de salvar/ocultar --------------------------
+
+  function isPlainObject(value) {
+    return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+  }
+
+  function readIds(key) {
+    try {
+      return RadarCore.parseStoredIds(localStorage.getItem(key));
+    } catch (err) {
+      return [];
+    }
+  }
+
+  function readSavedItems() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(STORAGE_KEYS.savedItems));
+      return isPlainObject(parsed) ? parsed : {};
+    } catch (err) {
+      return {};
+    }
+  }
+
+  function writeJson(key, value) {
+    try {
+      localStorage.setItem(key, JSON.stringify(value));
+    } catch (err) {
+      // Persistência é melhor esforço: se o armazenamento falhar, a UI segue funcionando.
+    }
+  }
+
+  function hydrateState() {
+    state.savedIds = new Set(readIds(STORAGE_KEYS.saved));
+    state.hiddenIds = new Set(readIds(STORAGE_KEYS.hidden));
+    state.savedItems = readSavedItems();
+  }
+
+  function persistSaved() {
+    writeJson(STORAGE_KEYS.saved, Array.from(state.savedIds));
+    writeJson(STORAGE_KEYS.savedItems, state.savedItems);
+  }
+
+  function syncSaveButtons(videoId, saved) {
+    const buttons = document.querySelectorAll('.js-save');
+    Array.prototype.forEach.call(buttons, function (button) {
+      if (button.getAttribute('data-video-id') !== videoId) return;
+      button.setAttribute('aria-pressed', saved ? 'true' : 'false');
+      button.setAttribute('aria-label', saved ? UNSAVE_LABEL : SAVE_LABEL);
+    });
+  }
+
+  function toggleSave(video) {
+    if (!video || typeof video.id !== 'string') return;
+    const id = video.id;
+    const wasSaved = state.savedIds.has(id);
+    if (wasSaved) {
+      state.savedIds.delete(id);
+      delete state.savedItems[id];
+    } else {
+      // O Set guarda os ids do mais recente para o mais antigo; o novo entra na frente.
+      state.savedIds = new Set([id].concat(Array.from(state.savedIds)));
+      state.savedItems[id] = video;
+    }
+    persistSaved();
+    syncSaveButtons(id, !wasSaved);
+    updateSavedBadge();
+    if (state.view === 'salvos') renderSalvos();
+  }
+
+  function persistHidden() {
+    writeJson(STORAGE_KEYS.hidden, Array.from(state.hiddenIds));
+  }
+
+  function refreshAfterHiddenChange() {
+    renderStats();
+    renderChips();
+    renderFeed({ animate: true });
+    updateClearFilters();
+    updateRestoreHidden();
+    if (state.view === 'salvos') renderSalvos();
+    if (state.view === 'nichos') renderNichos();
+  }
+
+  function toggleHidden(id) {
+    if (typeof id !== 'string' || state.hiddenIds.has(id)) return;
+    state.hiddenIds.add(id);
+    persistHidden();
+    refreshAfterHiddenChange();
+  }
+
+  function restoreHidden() {
+    if (state.hiddenIds.size === 0) return;
+    state.hiddenIds.clear();
+    persistHidden();
+    refreshAfterHiddenChange();
+  }
+
+  // ---- Aba Salvos ------------------------------------------------------------
+
+  const savedGridEl = document.getElementById('saved-grid');
+  const savedHintEl = document.getElementById('saved-hint');
+  const restoreHiddenEl = document.getElementById('restore-hidden');
+  const SAVED_EMPTY_TEXT =
+    'Você ainda não salvou nenhum vídeo. Toque no marcador de um card do Radar para guardar ideias aqui.';
+
+  function findVideoById(id) {
+    for (let i = 0; i < data.videos.length; i += 1) {
+      const video = data.videos[i];
+      if (video && video.id === id) return video;
+    }
+    return null;
+  }
+
+  function updateRestoreHidden() {
+    if (!restoreHiddenEl) return;
+    const count = state.hiddenIds.size;
+    restoreHiddenEl.hidden = count === 0;
+    restoreHiddenEl.textContent = count > 0 ? 'Restaurar ocultos (' + count + ')' : '';
+  }
+
+  function createSavedEmptyState() {
+    const box = document.createElement('div');
+    box.className = 'state-box';
+    const text = document.createElement('p');
+    text.textContent = SAVED_EMPTY_TEXT;
+    box.appendChild(text);
+    return box;
+  }
+
+  function renderSalvos() {
+    if (!savedGridEl) return;
+    const fragment = document.createDocumentFragment();
+    let shown = 0;
+
+    state.savedIds.forEach(function (id) {
+      let video = findVideoById(id);
+      let stale = false;
+      if (!video) {
+        const snapshot = state.savedItems[id];
+        if (!isPlainObject(snapshot) || snapshot.id !== id) return;
+        video = snapshot;
+        stale = true;
+      }
+      fragment.appendChild(createCard(video, { context: 'saved', stale: stale }));
+      shown += 1;
+    });
+
+    savedGridEl.textContent = '';
+    if (shown === 0) savedGridEl.appendChild(createSavedEmptyState());
+    else savedGridEl.appendChild(fragment);
+
+    if (savedHintEl) {
+      if (shown === 0) savedHintEl.textContent = '';
+      else savedHintEl.textContent = shown === 1 ? '1 salvo' : shown + ' salvos';
+    }
+    updateRestoreHidden();
+  }
+
+  function bindSavedControls() {
+    if (restoreHiddenEl) restoreHiddenEl.addEventListener('click', restoreHidden);
+  }
+
+  // ---- Aba Nichos ------------------------------------------------------------
+
+  const nichesGridEl = document.getElementById('niches-grid');
+
+  function nicheStatsText(count, outliers3x) {
+    const videos = count === 1 ? '1 vídeo' : count + ' vídeos';
+    const outliers = outliers3x === 1 ? '1 outlier' : outliers3x + ' outliers';
+    return videos + ' · ' + outliers + ' 3×+';
+  }
+
+  function createNicheTop(summary) {
+    const top = summary.top;
+    if (!top) {
+      const empty = document.createElement('p');
+      empty.className = 'niche-empty';
+      empty.textContent = 'Sem dados hoje.';
+      return empty;
+    }
+
+    const title = top.title == null ? '' : String(top.title);
+    const link = document.createElement('a');
+    link.className = 'niche-top';
+    link.href = RadarCore.buildYouTubeUrl(top.id);
+    link.target = '_blank';
+    link.rel = 'noopener';
+    link.setAttribute('aria-label', 'Abrir no YouTube: ' + title);
+
+    const thumb = document.createElement('span');
+    thumb.className = 'niche-thumb';
+    const img = document.createElement('img');
+    img.loading = 'lazy';
+    img.decoding = 'async';
+    img.alt = '';
+    bindThumbnailFallback(img, thumb, top.id, 'niche-thumb--fallback');
+    thumb.appendChild(img);
+    link.appendChild(thumb);
+
+    const titleEl = document.createElement('span');
+    titleEl.className = 'niche-top-title';
+    titleEl.textContent = title;
+    link.appendChild(titleEl);
+
+    const badge = document.createElement('span');
+    badge.className = 'badge badge--' + RadarCore.outlierTier(top.outlier);
+    badge.textContent = formatOutlier(top.outlier);
+    link.appendChild(badge);
+
+    return link;
+  }
+
+  function openNicheInRadar(id) {
+    state.filters = Object.assign({}, defaultFilters, { niches: [id] });
+    state.visibleCount = 48;
+    syncFilterControls();
+    if (location.hash === ROUTE_HASH.radar) {
+      setView('radar', { fromNavigation: true });
+    } else {
+      location.hash = ROUTE_HASH.radar;
+    }
+  }
+
+  function renderNichos() {
+    if (!nichesGridEl) return;
+    const summaries = RadarCore.nicheSummaries(baseVideos(), data.niches);
+    const fragment = document.createDocumentFragment();
+
+    summaries.forEach(function (summary) {
+      const card = document.createElement('article');
+      card.className = 'niche-card';
+      card.setAttribute('data-niche', summary.id);
+
+      const name = document.createElement('h2');
+      name.textContent = summary.name;
+      card.appendChild(name);
+
+      const desc = document.createElement('p');
+      desc.className = 'niche-desc';
+      desc.textContent = summary.description == null ? '' : String(summary.description);
+      card.appendChild(desc);
+
+      const stats = document.createElement('p');
+      stats.className = 'niche-stats';
+      stats.textContent = nicheStatsText(summary.count, summary.outliers3x);
+      card.appendChild(stats);
+
+      const topLabel = document.createElement('p');
+      topLabel.className = 'niche-top-label';
+      topLabel.textContent = 'Maior outlier';
+      card.appendChild(topLabel);
+
+      card.appendChild(createNicheTop(summary));
+
+      const see = document.createElement('button');
+      see.type = 'button';
+      see.className = 'btn-ghost js-see-niche';
+      see.setAttribute('data-niche', summary.id);
+      see.textContent = 'Ver no Radar';
+      see.addEventListener('click', function () {
+        openNicheInRadar(summary.id);
+      });
+      card.appendChild(see);
+
+      fragment.appendChild(card);
+    });
+
+    nichesGridEl.textContent = '';
+    nichesGridEl.appendChild(fragment);
+  }
+
   // ---- Rotas por hash --------------------------------------------------------
 
   function setView(view, options) {
@@ -588,10 +945,9 @@
 
     applyRouteChrome(next);
 
-    // Render das views (a Task 8 liga os ramos de nichos e salvos):
     if (next === 'radar') renderRadar();
-    // if (next === 'nichos') renderNichos();
-    // if (next === 'salvos') renderSalvos();
+    if (next === 'nichos') renderNichos();
+    if (next === 'salvos') renderSalvos();
 
     if (changed && fromNavigation && main) {
       window.scrollTo(0, 0);
@@ -614,9 +970,12 @@
   // ---- Boot ------------------------------------------------------------------
 
   renderStatus();
+  hydrateState();
   bindRadarControls();
+  bindSavedControls();
   syncFilterControls();
   updateSavedBadge();
+  updateRestoreHidden();
 
   const initialRoute = parseRoute(location.hash);
   if (!initialRoute && location.hash !== '#/radar') {
