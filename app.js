@@ -194,7 +194,7 @@
     }
   }
 
-  // ---- Aba Radar: estatísticas, chips, filtros, feed e cards -----------------
+  // ---- Aba Sinais: estatísticas, chips, filtros, feed e cards ----------------
 
   const statsEl = document.getElementById('radar-stats');
   const chipsEl = document.getElementById('niche-chips');
@@ -209,8 +209,8 @@
   const sortEl = document.getElementById('sort-select');
   const savedBadgeEl = document.getElementById('saved-count');
   const feedCountEl = document.getElementById('feed-count');
-  const scopeCanvas = document.getElementById('radar-canvas');
-  const scopePeakEl = document.getElementById('scope-peak');
+  const spectreCanvas = document.getElementById('spectre-canvas');
+  const spectrePeakEl = document.getElementById('spectre-peak');
 
   const outlierFormatter = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
   const countFormatter = new Intl.NumberFormat('pt-BR');
@@ -275,7 +275,7 @@
     if (!statsEl) return;
     const totals = RadarCore.computeTotals(baseVideos(), data.niches);
     const items = [
-      { label: 'Vídeos no radar', value: totals.videos },
+      { label: 'Sinais no espectro', value: totals.videos },
       { label: 'Outliers 3×+', value: totals.outliers3x, hot: true },
       { label: 'Canais', value: totals.channels },
       { label: 'Nichos ativos', value: totals.niches },
@@ -301,217 +301,326 @@
     });
   }
 
-  // ---- Escopo do radar (canvas) ----------------------------------------------
+  // ---- Espectro (canvas) -----------------------------------------------------
 
-  let scopeController = null;
+  let spectreController = null;
 
-  function createScopeController(canvas) {
+  function createSpectreController(canvas) {
     if (!canvas || typeof canvas.getContext !== 'function') return null;
     const ctx = canvas.getContext('2d');
     if (!ctx) return null;
 
     const TAU = Math.PI * 2;
-    const IDLE_SPEED = TAU / 14000; // uma volta a cada 14 s
-    const BOOST_SPEED = 0.0068; // empurrão inicial que decai
-    const PING_MS = 720;
-    const ACCENT_RGB = '200, 245, 96';
-    const RING = 'rgba(244, 236, 224, 0.10)';
-    const RING_OUTER = 'rgba(244, 236, 224, 0.20)';
-    const CROSS = 'rgba(244, 236, 224, 0.055)';
-    const TICK = 'rgba(244, 236, 224, 0.24)';
+    const BASE = 320; // unidade de desenho; o canvas escala junto com o CSS
+    const GOLD_LIGHT = '217, 183, 100';
+    const ECTO = '111, 230, 201';
+
+    function seededRandom(seed) {
+      let a = seed;
+      return function () {
+        a |= 0;
+        a = (a + 0x6d2b79f5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+    const random = seededRandom(0x5ec7e);
+
+    const stars = [
+      { x: 50, y: 68, r: 7, teal: true, ph: 0.2 },
+      { x: 286, y: 84, r: 5, teal: false, ph: 1.7 },
+      { x: 282, y: 226, r: 4.2, teal: true, ph: 3.1 },
+      { x: 54, y: 216, r: 3.2, teal: false, ph: 4.4 },
+      { x: 254, y: 36, r: 2.8, teal: false, ph: 2.4 },
+      { x: 96, y: 30, r: 2.4, teal: true, ph: 5.2 },
+    ];
+
+    const dust = [];
+    for (let i = 0; i < 30; i += 1) {
+      dust.push({
+        x: (random() * 2 - 1) * 128,
+        phase: random() * TAU,
+        speed: 0.03 + random() * 0.045,
+        wobble: 6 + random() * 14,
+        size: 0.7 + random() * 1.5,
+        gold: random() < 0.68,
+        bright: random() < 0.28,
+        soft: random() < 0.2,
+        offset: random() * 300,
+      });
+    }
+
+    const puffs = [
+      { x: -30, ph: 0.3, r: 16, sp: 1.0 },
+      { x: 4, ph: 2.2, r: 20, sp: 0.8 },
+      { x: 34, ph: 4.1, r: 14, sp: 1.15 },
+    ];
 
     let cssSize = 0;
     let dpr = 1;
     let rafId = 0;
     let lastTs = 0;
-    let elapsed = 0;
-    let angle = -Math.PI / 2 + 0.35;
-    let prevAngle = angle;
+    let elapsed = 1150; // abre já com a pose "de pé" (olhos abertos)
     let visible = true;
-    let blips = [];
+    let lookX = 0;
+    let lookY = 0;
+    let targetLookX = 0;
+    let targetLookY = 0;
+    let pointerBound = false;
 
-    function normalizeAngle(a) {
-      return ((a % TAU) + TAU) % TAU;
+    function rgba(rgb, alpha) {
+      return 'rgba(' + rgb + ', ' + alpha.toFixed(3) + ')';
     }
 
-    function tierRgb(tier) {
-      if (tier === 'explosive') return '255, 106, 61';
-      if (tier === 'strong') return '255, 178, 36';
-      return ACCENT_RGB;
+    function drawSpark(x, y, r, alpha) {
+      if (alpha <= 0.01) return;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(x, y);
+      ctx.beginPath();
+      ctx.moveTo(0, -r);
+      ctx.quadraticCurveTo(r * 0.14, -r * 0.14, r, 0);
+      ctx.quadraticCurveTo(r * 0.14, r * 0.14, 0, r);
+      ctx.quadraticCurveTo(-r * 0.14, r * 0.14, -r, 0);
+      ctx.quadraticCurveTo(-r * 0.14, -r * 0.14, 0, -r);
+      ctx.fill();
+      ctx.restore();
     }
 
-    function buildBlips() {
-      const top = topSignals(22);
-      const count = top.length;
-      blips = top.map(function (video, index) {
-        const outlier = Math.max(2, Math.min(60, video.outlier));
-        const strength = Math.min(
-          1,
-          Math.max(
-            0,
-            (Math.log(outlier) - Math.log(2)) / (Math.log(60) - Math.log(2))
-          )
-        );
-        const tier = RadarCore.outlierTier(video.outlier);
-        // Ângulo áureo + raio por ordem de força: espiral de girassol que preenche o escopo.
-        const spread = count > 0 ? index * 2.399963229728653 : 0;
-        const rank = count > 1 ? index / (count - 1) : 0.5;
-        return {
-          angle: normalizeAngle(-Math.PI / 2 + spread),
-          radius: 0.24 + (1 - rank) * 0.62,
-          size: 2 + strength * 2.1,
-          tier: tier,
-          rgb: tierRgb(tier),
-          pingAt: -1e9,
-        };
-      });
+    // Silhueta do espectro (lençol com três lóbulos), em coordenadas locais.
+    function bodyPath(t) {
+      const w1 = Math.sin(t * 1.8) * 3.2;
+      const w2 = Math.sin(t * 1.8 + 1.1) * 3.2;
+      const w3 = Math.sin(t * 1.8 + 2.2) * 3.2;
+      ctx.beginPath();
+      ctx.moveTo(-54, 6);
+      ctx.bezierCurveTo(-66, -26, -64, -62, -46, -88);
+      ctx.bezierCurveTo(-35, -104, -18, -113, 0, -113);
+      ctx.bezierCurveTo(18, -113, 35, -104, 46, -88);
+      ctx.bezierCurveTo(64, -62, 66, -26, 54, 6);
+      ctx.bezierCurveTo(54, 34, 62, 62, 62, 84);
+      ctx.bezierCurveTo(60 + w1, 108, 24 + w1, 118, 21, 86);
+      ctx.bezierCurveTo(19 + w2, 116, -19 + w2, 116, -21, 86);
+      ctx.bezierCurveTo(-24 + w3, 118, -60 + w3, 108, -62, 84);
+      ctx.bezierCurveTo(-62, 62, -54, 34, -54, 6);
+      ctx.closePath();
     }
 
-    function draw(sweep, now) {
+    function draw(t) {
       if (!cssSize) return;
-      const size = cssSize;
-      const cx = size / 2;
-      const cy = size / 2;
-      const R = size * 0.43;
+      const reduced = prefersReducedMotion();
+      const lx = reduced ? 0 : lookX;
+      const ly = reduced ? 0 : lookY;
+
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, size, size);
+      ctx.clearRect(0, 0, cssSize, cssSize);
+      ctx.save();
+      ctx.scale(cssSize / BASE, cssSize / BASE);
 
-      // Anéis
-      ctx.lineWidth = 1;
-      [0.34, 0.67].forEach(function (factor) {
-        ctx.beginPath();
-        ctx.arc(cx, cy, R * factor, 0, TAU);
-        ctx.strokeStyle = RING;
-        ctx.stroke();
-      });
-      ctx.beginPath();
-      ctx.arc(cx, cy, R, 0, TAU);
-      ctx.strokeStyle = RING_OUTER;
-      ctx.stroke();
+      const cx = 172;
+      const gy = 132;
+      const scale = 0.92;
+      const bob = Math.sin(t * 1.25) * 5.5;
+      const sway = Math.sin(t * 0.82) * 6.5 + Math.sin(t * 1.7 + 0.8) * 2;
+      const ox = cx + sway;
+      const oy = gy + bob;
 
-      // Cruz e diagonais
-      ctx.strokeStyle = CROSS;
-      ctx.beginPath();
-      ctx.moveTo(cx - R, cy);
-      ctx.lineTo(cx + R, cy);
-      ctx.moveTo(cx, cy - R);
-      ctx.lineTo(cx, cy + R);
-      const diag = R * Math.SQRT1_2;
-      ctx.moveTo(cx - diag, cy - diag);
-      ctx.lineTo(cx + diag, cy + diag);
-      ctx.moveTo(cx - diag, cy + diag);
-      ctx.lineTo(cx + diag, cy - diag);
-      ctx.stroke();
+      // Aura ectoplasma + hálito dourado na base
+      const aura = ctx.createRadialGradient(cx + sway * 0.4, gy - 20, 10, cx + sway * 0.4, gy - 20, 185);
+      aura.addColorStop(0, 'rgba(111, 230, 201, 0.16)');
+      aura.addColorStop(0.42, 'rgba(111, 230, 201, 0.06)');
+      aura.addColorStop(0.72, 'rgba(111, 230, 201, 0.02)');
+      aura.addColorStop(1, 'rgba(111, 230, 201, 0)');
+      ctx.fillStyle = aura;
+      ctx.fillRect(0, 0, BASE, BASE);
+      const warm = ctx.createRadialGradient(cx, gy + 110, 0, cx, gy + 110, 110);
+      warm.addColorStop(0, 'rgba(196, 160, 74, 0.075)');
+      warm.addColorStop(1, 'rgba(196, 160, 74, 0)');
+      ctx.fillStyle = warm;
+      ctx.fillRect(0, gy + 10, BASE, BASE - gy - 10);
 
-      // Marcações do limbo
-      for (let i = 0; i < 48; i += 1) {
-        const a = (i / 48) * TAU;
-        const major = i % 4 === 0;
-        const inner = R * 1.05;
-        const outer = R * (major ? 1.11 : 1.08);
-        ctx.strokeStyle = TICK;
-        ctx.lineWidth = major ? 1.3 : 1;
-        ctx.beginPath();
-        ctx.moveTo(cx + Math.cos(a) * inner, cy + Math.sin(a) * inner);
-        ctx.lineTo(cx + Math.cos(a) * outer, cy + Math.sin(a) * outer);
-        ctx.stroke();
+      // Estrelas de quatro pontas piscando de leve
+      for (let i = 0; i < stars.length; i += 1) {
+        const s = stars[i];
+        const twinkle = 0.5 + 0.5 * Math.sin(t * 0.85 + s.ph);
+        ctx.fillStyle = s.teal ? '#6FE6C9' : '#D6B86E';
+        drawSpark(s.x, s.y, s.r * (0.82 + 0.18 * twinkle), 0.28 + 0.55 * twinkle);
       }
 
-      // Leque da varredura
-      const slices = 22;
-      const sweepSpan = 1.05;
-      for (let i = 0; i < slices; i += 1) {
-        const a0 = sweep - sweepSpan * ((i + 1) / slices);
-        const a1 = sweep - sweepSpan * (i / slices);
-        const alpha = 0.2 * Math.pow(1 - i / slices, 2.1);
+      // Poeira espectral subindo (dourada + ectoplasma)
+      for (let i = 0; i < dust.length; i += 1) {
+        const d = dust[i];
+        const prog = ((t * d.speed + d.offset / 300) % 1 + 1) % 1;
+        const y = 290 - prog * 275;
+        const x = cx + d.x * 0.9 + Math.sin(t * 0.9 + d.phase) * d.wobble;
+        const alpha = Math.sin(prog * Math.PI) * (d.bright ? 0.78 : 0.42);
+        if (alpha <= 0.01) continue;
+        const rgb = d.gold ? '216, 187, 118' : ECTO;
+        if (d.soft) {
+          const radius = d.size * 5;
+          const glow = ctx.createRadialGradient(x, y, 0, x, y, radius);
+          glow.addColorStop(0, rgba(rgb, alpha * 0.8));
+          glow.addColorStop(1, rgba(rgb, 0));
+          ctx.fillStyle = glow;
+          ctx.beginPath();
+          ctx.arc(x, y, radius, 0, TAU);
+          ctx.fill();
+        } else {
+          ctx.beginPath();
+          ctx.arc(x, y, d.size, 0, TAU);
+          ctx.fillStyle = rgba(rgb, alpha);
+          ctx.fill();
+        }
+      }
+
+      // Eco do corpo atrás (dupla exposição espectral)
+      const echoOffset = -Math.cos(t * 0.82) * 8 - 3;
+      ctx.save();
+      ctx.translate(cx + sway + echoOffset, oy);
+      ctx.scale(scale, scale);
+      bodyPath(t - 0.14);
+      ctx.shadowColor = 'rgba(111, 230, 201, 0.35)';
+      ctx.shadowBlur = 14;
+      ctx.fillStyle = 'rgba(111, 230, 201, 0.16)';
+      ctx.fill();
+      ctx.restore();
+
+      // Fiapos de fumaça que se soltam da barra
+      ctx.save();
+      ctx.translate(ox, oy);
+      ctx.scale(scale, scale);
+      for (let i = 0; i < puffs.length; i += 1) {
+        const pf = puffs[i];
+        const cyc = ((t * 0.16 * pf.sp + pf.ph / TAU) % 1 + 1) % 1;
+        const y = 100 + cyc * 42;
+        const x = pf.x + Math.sin(t * 1.1 + pf.ph) * 7 + cyc * (pf.x > 0 ? 6 : -6);
+        const alpha = Math.sin(cyc * Math.PI) * 0.2;
+        const radius = pf.r * (0.7 + cyc * 0.8);
+        const puff = ctx.createRadialGradient(x, y, 0, x, y, radius);
+        puff.addColorStop(0, rgba(ECTO, alpha));
+        puff.addColorStop(1, rgba(ECTO, 0));
+        ctx.fillStyle = puff;
         ctx.beginPath();
-        ctx.moveTo(cx, cy);
-        ctx.arc(cx, cy, R, a0, a1);
-        ctx.closePath();
-        ctx.fillStyle = 'rgba(' + ACCENT_RGB + ', ' + alpha.toFixed(4) + ')';
+        ctx.arc(x, y, radius, 0, TAU);
         ctx.fill();
       }
+      ctx.restore();
 
-      // Linha da varredura
+      // Corpo do espectro
       ctx.save();
-      ctx.strokeStyle = 'rgba(' + ACCENT_RGB + ', 0.92)';
+      ctx.translate(ox, oy);
+      ctx.scale(scale, scale);
+
+      bodyPath(t);
+      ctx.save();
+      ctx.shadowColor = 'rgba(111, 230, 201, 0.55)';
+      ctx.shadowBlur = 34;
+      ctx.fillStyle = 'rgba(111, 230, 201, 0.20)';
+      ctx.fill();
+      ctx.restore();
+
+      bodyPath(t);
+      const bodyGrad = ctx.createLinearGradient(-30, -114, 20, 112);
+      bodyGrad.addColorStop(0, 'rgba(212, 253, 242, 0.84)');
+      bodyGrad.addColorStop(0.18, 'rgba(156, 242, 222, 0.72)');
+      bodyGrad.addColorStop(0.5, 'rgba(111, 230, 201, 0.52)');
+      bodyGrad.addColorStop(0.78, 'rgba(84, 196, 170, 0.26)');
+      bodyGrad.addColorStop(0.93, 'rgba(70, 170, 148, 0.07)');
+      bodyGrad.addColorStop(1, 'rgba(70, 170, 148, 0)');
+      ctx.fillStyle = bodyGrad;
+      ctx.fill();
+
+      // Luz interna, sombra de volume e brilho na borda superior esquerda
+      ctx.save();
+      bodyPath(t);
+      ctx.clip();
+      const hi = ctx.createRadialGradient(-26, -84, 0, -26, -84, 88);
+      hi.addColorStop(0, 'rgba(240, 255, 250, 0.22)');
+      hi.addColorStop(1, 'rgba(240, 255, 250, 0)');
+      ctx.fillStyle = hi;
+      ctx.fillRect(-80, -120, 160, 170);
+      const core = ctx.createRadialGradient(6, -18, 6, 6, -18, 82);
+      core.addColorStop(0, 'rgba(5, 32, 27, 0.26)');
+      core.addColorStop(0.6, 'rgba(5, 32, 27, 0.10)');
+      core.addColorStop(1, 'rgba(5, 32, 27, 0)');
+      ctx.fillStyle = core;
+      ctx.fillRect(-70, -100, 140, 200);
+      ctx.strokeStyle = 'rgba(240, 255, 250, 0.42)';
       ctx.lineWidth = 1.6;
       ctx.lineCap = 'round';
-      ctx.shadowColor = 'rgba(' + ACCENT_RGB + ', 0.85)';
-      ctx.shadowBlur = 12;
       ctx.beginPath();
-      ctx.moveTo(cx, cy);
-      ctx.lineTo(cx + Math.cos(sweep) * R, cy + Math.sin(sweep) * R);
+      ctx.moveTo(-52, 2);
+      ctx.bezierCurveTo(-63, -26, -61, -60, -44, -84);
       ctx.stroke();
       ctx.restore();
 
-      // Blips
-      blips.forEach(function (blip) {
-        const x = cx + Math.cos(blip.angle) * R * blip.radius;
-        const y = cy + Math.sin(blip.angle) * R * blip.radius;
-        const since = now == null ? Infinity : now - blip.pingAt;
-
+      // Olhos dourados: piscam, desviam o olhar e acompanham o ponteiro
+      const cycle = (t % 5.2) / 5.2;
+      let blink = 1;
+      if (cycle > 0.94) {
+        blink = Math.max(0.06, Math.abs(Math.cos(((cycle - 0.94) / 0.06) * Math.PI)));
+      }
+      const look = Math.sin(t * 0.55) * 1.6 + Math.sin(t * 1.27 + 1) * 0.6 + lx;
+      const eyeY = -68 + Math.sin(t * 1.25 + 0.4) * 1.2 + ly;
+      [-18.5, 18.5].forEach(function (ex, i) {
+        ctx.save();
+        ctx.translate(ex + look, eyeY);
+        ctx.rotate(i === 0 ? -0.17 : 0.17);
+        ctx.scale(1, blink);
+        const halo = ctx.createRadialGradient(0, 0, 0, 0, 0, 26);
+        halo.addColorStop(0, 'rgba(244, 206, 120, 0.46)');
+        halo.addColorStop(1, 'rgba(244, 206, 120, 0)');
+        ctx.fillStyle = halo;
         ctx.beginPath();
-        ctx.arc(x, y, blip.size * 3.1, 0, TAU);
-        ctx.fillStyle = 'rgba(' + blip.rgb + ', 0.11)';
+        ctx.arc(0, 0, 26, 0, TAU);
         ctx.fill();
-
-        if (now != null && since >= 0 && since < PING_MS) {
-          const progress = since / PING_MS;
-          const eased = 1 - Math.pow(1 - progress, 3);
-          ctx.beginPath();
-          ctx.arc(x, y, blip.size + eased * 22, 0, TAU);
-          ctx.strokeStyle =
-            'rgba(' + blip.rgb + ', ' + ((1 - progress) * 0.8).toFixed(3) + ')';
-          ctx.lineWidth = 1.4;
-          ctx.stroke();
-        }
-
-        ctx.globalAlpha = now == null ? 1 : since < 1700 ? 1 : 0.62;
+        ctx.shadowColor = 'rgba(244, 206, 120, 0.95)';
+        ctx.shadowBlur = 18;
+        const eyeGrad = ctx.createLinearGradient(0, -13, 0, 12);
+        eyeGrad.addColorStop(0, '#FFF1CC');
+        eyeGrad.addColorStop(0.45, '#EFCB7C');
+        eyeGrad.addColorStop(1, '#B98A31');
+        ctx.fillStyle = eyeGrad;
         ctx.beginPath();
-        ctx.arc(x, y, blip.size, 0, TAU);
-        ctx.fillStyle = 'rgb(' + blip.rgb + ')';
+        ctx.ellipse(0, 0, 6.2, 12.6, 0, 0, TAU);
         ctx.fill();
-        ctx.globalAlpha = 1;
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = 'rgba(255, 246, 222, 0.55)';
+        ctx.beginPath();
+        ctx.ellipse(-1.2, -4.4, 1.5, 3, 0, 0, TAU);
+        ctx.fill();
+        ctx.restore();
       });
+      ctx.restore();
 
-      // Centro
-      ctx.beginPath();
-      ctx.arc(cx, cy, 3.2, 0, TAU);
-      ctx.fillStyle = '#F4ECE0';
-      ctx.fill();
-      ctx.beginPath();
-      ctx.arc(cx, cy, 1.5, 0, TAU);
-      ctx.fillStyle = '#0E0B08';
-      ctx.fill();
+      ctx.restore();
     }
 
     function drawStatic() {
-      draw(-Math.PI / 2 + 0.62, null);
+      lookX = 0;
+      lookY = 0;
+      draw(1.15);
     }
 
     function resize() {
       const rect = canvas.getBoundingClientRect();
       const size = Math.round(Math.min(rect.width, rect.height));
       if (size < 24) return false;
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
-      if (size !== cssSize) {
+      const nextDpr = Math.min(window.devicePixelRatio || 1, 2);
+      if (size !== cssSize || nextDpr !== dpr) {
         cssSize = size;
+        dpr = nextDpr;
         canvas.width = Math.round(size * dpr);
         canvas.height = Math.round(size * dpr);
       }
-      if (prefersReducedMotion()) drawStatic();
-      else if (!rafId) draw(angle, performance.now());
-      return true;
-    }
-
-    function updatePings(now) {
-      const delta = normalizeAngle(angle - prevAngle);
-      if (delta <= 0 || delta > Math.PI) return;
-      for (let i = 0; i < blips.length; i += 1) {
-        const rel = normalizeAngle(blips[i].angle - prevAngle);
-        if (rel > 0 && rel <= delta + 1e-6) blips[i].pingAt = now;
+      if (prefersReducedMotion()) {
+        stop();
+        drawStatic();
+      } else if (!rafId) {
+        draw(elapsed / 1000);
       }
+      return true;
     }
 
     function frame(ts) {
@@ -521,11 +630,10 @@
       const dt = Math.min(64, Math.max(0, ts - lastTs));
       lastTs = ts;
       elapsed += dt;
-      const speed = IDLE_SPEED + BOOST_SPEED * Math.exp(-elapsed / 850);
-      prevAngle = angle;
-      angle = normalizeAngle(angle + speed * dt);
-      updatePings(ts);
-      draw(angle, ts);
+      const ease = 1 - Math.exp(-dt / 140);
+      lookX += (targetLookX - lookX) * ease;
+      lookY += (targetLookY - lookY) * ease;
+      draw(elapsed / 1000);
       rafId = requestAnimationFrame(frame);
     }
 
@@ -543,14 +651,32 @@
     }
 
     function refresh() {
-      buildBlips();
+      targetLookX = 0;
+      targetLookY = 0;
       if (prefersReducedMotion()) {
         stop();
-        if (resize()) drawStatic();
+        resize();
+        drawStatic();
         return;
       }
       resize();
       if (visible && !document.hidden) start();
+    }
+
+    if (!pointerBound) {
+      pointerBound = true;
+      canvas.addEventListener('pointermove', function (event) {
+        const rect = canvas.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        const nx = Math.max(-1, Math.min(1, ((event.clientX - rect.left) / rect.width - 0.5) * 2.4));
+        const ny = Math.max(-1, Math.min(1, ((event.clientY - rect.top) / rect.height - 0.5) * 2.4));
+        targetLookX = nx * 3.2;
+        targetLookY = ny * 2.2;
+      });
+      canvas.addEventListener('pointerleave', function () {
+        targetLookX = 0;
+        targetLookY = 0;
+      });
     }
 
     if (typeof ResizeObserver === 'function') {
@@ -604,18 +730,18 @@
     return { refresh: refresh };
   }
 
-  function renderScope() {
+  function renderSpectre() {
     const top = topSignals(1);
-    if (scopePeakEl) {
+    if (spectrePeakEl) {
       if (!top.length) {
-        scopePeakEl.textContent = '—';
-        scopePeakEl.className = 'scope-peak';
+        spectrePeakEl.textContent = '—';
+        spectrePeakEl.className = 'spectre-peak';
       } else {
-        scopePeakEl.textContent = formatOutlier(top[0].outlier);
-        scopePeakEl.className = 'scope-peak is-' + RadarCore.outlierTier(top[0].outlier);
+        spectrePeakEl.textContent = formatOutlier(top[0].outlier);
+        spectrePeakEl.className = 'spectre-peak is-' + RadarCore.outlierTier(top[0].outlier);
       }
     }
-    if (scopeController) scopeController.refresh();
+    if (spectreController) spectreController.refresh();
   }
 
   // ---- Chips de nicho --------------------------------------------------------
@@ -914,7 +1040,7 @@
     if (context === 'saved' && opts.stale) {
       const staleTag = document.createElement('span');
       staleTag.className = 'tag tag--muted';
-      staleTag.textContent = 'fora do radar atual';
+      staleTag.textContent = 'fora dos sinais atuais';
       tags.appendChild(staleTag);
     }
 
@@ -958,7 +1084,7 @@
 
     if (data.videos.length > 0 && state.hiddenIds.size > 0 && baseVideos().length === 0) {
       title.textContent = 'Tudo oculto por aqui';
-      text.textContent = 'Você ocultou todos os vídeos do radar. Restaure os ocultos para voltar a ver os sinais.';
+      text.textContent = 'Você ocultou todos os vídeos do feed. Restaure os ocultos para voltar a ver os sinais.';
       box.appendChild(title);
       box.appendChild(text);
       const restoreButton = document.createElement('button');
@@ -969,7 +1095,7 @@
       box.appendChild(restoreButton);
     } else if (hasActiveFilters()) {
       title.textContent = 'Nenhum sinal com esses filtros';
-      text.textContent = 'Tente afrouxar o período ou o outlier mínimo — ou limpe os filtros para ver o radar inteiro.';
+      text.textContent = 'Tente afrouxar o período ou o outlier mínimo — ou limpe os filtros para ver o espectro inteiro.';
       box.appendChild(title);
       box.appendChild(text);
       const button = document.createElement('button');
@@ -979,8 +1105,8 @@
       button.addEventListener('click', clearFilters);
       box.appendChild(button);
     } else {
-      title.textContent = 'Silêncio no radar';
-      text.textContent = 'Sem vídeos no radar agora — o robô roda todo dia.';
+      title.textContent = 'Silêncio no espectro';
+      text.textContent = 'Sem vídeos no espectro agora — o robô roda todo dia.';
       box.appendChild(title);
       box.appendChild(text);
     }
@@ -1040,7 +1166,7 @@
   function renderRadar() {
     renderStats();
     renderChips();
-    renderScope();
+    renderSpectre();
     renderFeed({ animate: true });
     updateClearFilters();
   }
@@ -1520,7 +1646,7 @@
   function refreshAfterHiddenChange() {
     renderStats();
     renderChips();
-    renderScope();
+    renderSpectre();
     renderFeed({ animate: true });
     updateClearFilters();
     updateRestoreHidden();
@@ -1550,7 +1676,7 @@
   const savedHintEl = document.getElementById('saved-hint');
   const restoreHiddenEl = document.getElementById('restore-hidden');
   const SAVED_EMPTY_TEXT =
-    'Você ainda não salvou nenhum vídeo. Toque no marcador de um card do Radar para guardar ideias aqui.';
+    'Você ainda não salvou nenhum vídeo. Toque no marcador de um card de Sinais para guardar ideias aqui.';
 
   function findVideoById(id) {
     for (let i = 0; i < data.videos.length; i += 1) {
@@ -1730,7 +1856,7 @@
     see.type = 'button';
     see.className = 'btn-ghost js-see-niche';
     see.setAttribute('data-niche', summary.id);
-    see.textContent = 'Ver no Radar';
+    see.textContent = 'Ver sinais';
     const arrow = createIcon(ARROW_RIGHT_ICON);
     arrow.setAttribute('width', '16');
     arrow.setAttribute('height', '16');
@@ -1833,7 +1959,7 @@
   updateSavedBadge();
   updateRestoreHidden();
 
-  if (scopeCanvas) scopeController = createScopeController(scopeCanvas);
+  if (spectreCanvas) spectreController = createSpectreController(spectreCanvas);
   attachSpotlight(gridEl);
   attachSpotlight(savedGridEl);
   attachSpotlight(nichesGridEl);
@@ -1841,7 +1967,7 @@
   const initialRoute = parseRoute(location.hash);
   if (!initialRoute && location.hash !== '#/radar') {
     try {
-      // replaceState não dispara hashchange, evitando render duplicado do Radar no boot.
+      // replaceState não dispara hashchange, evitando render duplicado de Sinais no boot.
       history.replaceState(null, '', ROUTE_HASH.radar);
     } catch (err) {
       try {

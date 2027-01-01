@@ -1,4 +1,4 @@
-name: Atualizar radar
+name: Atualizar espectro
 on:
   schedule:
     - cron: "0 9 * * *"        # 06:00 no horário de Brasília

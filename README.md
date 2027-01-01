@@ -1,6 +1,6 @@
-# Spectrefinder (Radar)
+# Spectrefinder
 
-O **Spectrefinder** (nome novo do projeto, que segue no repositório `radar`) é um painel estático que caça vídeos em alta (outliers) em 13 nichos dark/faceless no YouTube dos EUA, em inglês. Todos os dias, um pipeline em Node.js consulta a YouTube Data API v3, calcula o quanto cada vídeo performou acima do normal do próprio canal e grava o resultado em `data/radar-data.js`. O site (HTML/CSS/JS puro, tema escuro, 100% em pt-BR) lê esse arquivo e mostra as abas **Radar**, **Nichos** e **Salvos** — sem build, sem framework e sem custo.
+O **Spectrefinder** (que segue no repositório `radar`) é um painel estático que caça vídeos em alta (outliers) em 13 nichos dark/faceless no YouTube dos EUA, em inglês. Todos os dias, um pipeline em Node.js consulta a YouTube Data API v3, calcula o quanto cada vídeo performou acima do normal do próprio canal e grava o resultado em `data/radar-data.js`. O site (HTML/CSS/JS puro, tema escuro, 100% em pt-BR) lê esse arquivo e mostra as abas **Sinais**, **Nichos** e **Salvos** — sem build, sem framework e sem custo.
 
 > Uso pessoal. O Spectrefinder apenas organiza dados públicos da YouTube Data API v3 (títulos, canais, visualizações, curtidas, comentários e metadados públicos); não baixa vídeos nem interfere em anúncios ou direitos autorais. Respeite os Termos de Serviço do YouTube.
 
@@ -73,7 +73,7 @@ Em cerca de 1–2 minutos o site fica disponível em:
 
 ## Como disparar o workflow
 
-O workflow **"Atualizar radar"** roda sozinho todos os dias às 09:00 UTC (06:00 no horário de Brasília) e também pode ser disparado à mão no GitHub: aba **Actions → "Atualizar radar" → Run workflow** (branch `main`).
+O workflow **"Atualizar espectro"** roda sozinho todos os dias às 09:00 UTC (06:00 no horário de Brasília) e também pode ser disparado à mão no GitHub: aba **Actions → "Atualizar espectro" → Run workflow** (branch `main`).
 
 Pelo terminal:
 

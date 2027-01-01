@@ -1,28 +1,30 @@
 /* ==========================================================================
-   Radar — Estação de Escuta
-   Tema escuro quente, tipografia editorial (Bricolage Grotesque) + Geist +
-   JetBrains Mono para dados. Tokens e decisões em DESIGN.md.
+   Spectrefinder — Vigília Espectral
+   AMOLED puro + dourado antigo + ectoplasma. Tipografia editorial (Bricolage
+   Grotesque) + Hanken Grotesk + JetBrains Mono para dados. Tokens em DESIGN.md.
    ========================================================================== */
 
 :root {
-  /* Cores — noite quente + sinal fosforo */
-  --bg: #0E0B08;
-  --bg-deep: #080604;
-  --surface-1: #17120D;
-  --surface-2: #201A13;
-  --surface-3: #2A2218;
-  --border: #35291D;
-  --border-strong: #5A4835;
-  --control-border: #7A6349;
-  --text: #F4ECE0;
-  --text-muted: #B0A392;
-  --text-faint: #958878;
-  --accent: #C8F560;
-  --accent-strong: #D9FF7A;
-  --accent-ink: #0E0B08;
-  --accent-soft: rgba(200, 245, 96, 0.12);
-  --tier-strong: #FFB224;
-  --tier-explosive: #FF6A3D;
+  /* Cores — preto AMOLED, dourado antigo e ectoplasma */
+  --bg: #000000;
+  --bg-deep: #000000;
+  --surface-1: #0B0A08;
+  --surface-2: #14110B;
+  --surface-3: #1D1910;
+  --border: #2A2317;
+  --border-strong: #4A3B25;
+  --control-border: #7A6641;
+  --text: #F5EFE3;
+  --text-muted: #B9AF9C;
+  --text-faint: #978D7A;
+  --accent: #C4A04A;
+  --accent-strong: #D9B764;
+  --accent-ink: #080600;
+  --accent-soft: rgba(196, 160, 74, 0.14);
+  --spectral: #6FE6C9;
+  --spectral-soft: rgba(111, 230, 201, 0.12);
+  --tier-strong: #D9B764;
+  --tier-explosive: #6FE6C9;
 
   /* Tipografia */
   --font-display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
@@ -72,7 +74,7 @@ body {
   overflow-x: hidden;
 }
 
-/* Ambiente: brilho quente + grão fino, fixos e baratos (sem blend) */
+/* Ambiente: preto AMOLED puro com brilhos radiais mínimos (dourado + ectoplasma) */
 body::before {
   content: "";
   position: fixed;
@@ -81,10 +83,9 @@ body::before {
   pointer-events: none;
   background-color: var(--bg);
   background-image:
-    radial-gradient(1100px 560px at 82% -10%, rgba(200, 245, 96, 0.08), transparent 62%),
-    radial-gradient(900px 480px at -12% 6%, rgba(255, 178, 36, 0.055), transparent 60%),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.32'/%3E%3C/svg%3E");
-  background-size: auto, auto, 180px 180px;
+    radial-gradient(1000px 540px at 84% -10%, rgba(196, 160, 74, 0.10), transparent 62%),
+    radial-gradient(860px 480px at -12% 10%, rgba(111, 230, 201, 0.055), transparent 62%);
+  background-repeat: no-repeat;
 }
 
 ::selection {
@@ -208,24 +209,31 @@ svg {
   display: grid;
   place-items: center;
   flex: none;
-  width: 34px;
-  height: 34px;
+  width: 38px;
+  height: 38px;
 }
 
 .brand-mark svg {
   display: block;
   overflow: visible;
+  filter: drop-shadow(0 0 9px rgba(196, 160, 74, 0.28));
 }
 
-.brand-sweep {
+.brand-spark {
   transform-box: view-box;
-  transform-origin: 16px 16px;
-  animation: brand-sweep 5.5s linear infinite;
+  transform-origin: 40.6px 10.7px;
+  animation: spark-breathe 4.4s ease-in-out infinite;
 }
 
-@keyframes brand-sweep {
-  to {
-    transform: rotate(360deg);
+@keyframes spark-breathe {
+  0%,
+  100% {
+    opacity: 0.72;
+    transform: scale(0.8);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.08);
   }
 }
 
@@ -290,7 +298,7 @@ svg {
   background-color: var(--accent);
   color: var(--accent-ink);
   font-weight: 600;
-  box-shadow: 0 8px 18px -10px rgba(200, 245, 96, 0.55);
+  box-shadow: 0 8px 18px -10px rgba(196, 160, 74, 0.5);
 }
 
 .tab:active {
@@ -331,7 +339,7 @@ svg {
 }
 
 .tab[aria-current="page"] .nav-count {
-  background-color: rgba(14, 11, 8, 0.16);
+  background-color: rgba(8, 6, 0, 0.18);
   color: var(--accent-ink);
 }
 
@@ -387,9 +395,9 @@ svg {
   content: "desatualizado";
   flex: none;
   padding: 2px 8px;
-  border: 1px solid rgba(255, 178, 36, 0.4);
+  border: 1px solid rgba(217, 183, 100, 0.42);
   border-radius: var(--radius-chip);
-  background-color: rgba(255, 178, 36, 0.12);
+  background-color: rgba(217, 183, 100, 0.14);
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.02em;
@@ -481,21 +489,21 @@ main:focus {
   line-height: 1.55;
 }
 
-.scope {
+.spectre {
   position: relative;
   justify-self: center;
-  width: min(100%, 200px);
+  width: min(100%, 240px);
   aspect-ratio: 1;
   margin: 0;
 }
 
-.scope-canvas {
+.spectre-canvas {
   display: block;
   width: 100%;
   height: 100%;
 }
 
-.scope-caption {
+.spectre-caption {
   position: absolute;
   bottom: 2%;
   left: 0;
@@ -510,7 +518,7 @@ main:focus {
   backdrop-filter: blur(8px);
 }
 
-.scope-label {
+.spectre-label {
   color: var(--text-muted);
   font-family: var(--font-mono);
   font-size: 11px;
@@ -520,7 +528,8 @@ main:focus {
   text-transform: uppercase;
 }
 
-.scope-peak {
+.spectre-peak {
+  color: var(--accent);
   font-family: var(--font-display);
   font-size: 25px;
   font-weight: 700;
@@ -528,11 +537,11 @@ main:focus {
   line-height: 1.05;
 }
 
-.scope-peak.is-strong {
+.spectre-peak.is-strong {
   color: var(--tier-strong);
 }
 
-.scope-peak.is-explosive {
+.spectre-peak.is-explosive {
   color: var(--tier-explosive);
 }
 
@@ -545,8 +554,8 @@ main:focus {
   animation: rise-in 760ms var(--ease-out) 160ms both;
 }
 
-.is-booting .scope {
-  animation: scope-in 900ms var(--ease-out) 140ms both;
+.is-booting .spectre {
+  animation: spectre-in 900ms var(--ease-out) 140ms both;
 }
 
 @keyframes rise-in {
@@ -562,7 +571,7 @@ main:focus {
   }
 }
 
-@keyframes scope-in {
+@keyframes spectre-in {
   from {
     opacity: 0;
     transform: scale(0.94) rotate(-3deg);
@@ -619,7 +628,7 @@ main:focus {
 }
 
 .stat--hot dd {
-  color: var(--accent);
+  color: var(--spectral);
 }
 
 .stat dt {
@@ -696,7 +705,7 @@ main:focus {
   background-color: var(--accent);
   color: var(--accent-ink);
   font-weight: 600;
-  box-shadow: 0 8px 20px -12px rgba(200, 245, 96, 0.55);
+  box-shadow: 0 8px 20px -12px rgba(196, 160, 74, 0.5);
 }
 
 .chip-count {
@@ -715,7 +724,7 @@ main:focus {
 }
 
 .chip[aria-pressed="true"] .chip-count {
-  background-color: rgba(14, 11, 8, 0.14);
+  background-color: rgba(8, 6, 0, 0.18);
   color: var(--accent-ink);
   opacity: 1;
 }
@@ -1152,7 +1161,7 @@ main:focus {
   margin: 0 auto 16px;
   opacity: 0.9;
   background: center / contain no-repeat
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 56 56'%3E%3Ccircle cx='28' cy='28' r='26' fill='none' stroke='%235A4835' stroke-width='1.5'/%3E%3Ccircle cx='28' cy='28' r='16' fill='none' stroke='%235A4835' stroke-width='1.5'/%3E%3Ccircle cx='28' cy='28' r='6' fill='none' stroke='%237A6349' stroke-width='1.5'/%3E%3Cpath d='M28 28 L28 3' stroke='%23C8F560' stroke-width='2' stroke-linecap='round'/%3E%3Ccircle cx='38' cy='20' r='2.6' fill='%23C8F560'/%3E%3C/svg%3E");
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 56 56'%3E%3Cpath d='M15 44V26a13 13 0 0 1 26 0v18l-4.34-3.25L32.33 44 28 40.6 23.67 44l-4.33-3.25Z' fill='none' stroke='%23C4A04A' stroke-width='1.6' stroke-linejoin='round'/%3E%3Ccircle cx='22.6' cy='26' r='2.3' fill='%236FE6C9'/%3E%3Ccircle cx='33.4' cy='26' r='2.3' fill='%236FE6C9'/%3E%3Cpath d='M44.5 8.5l1.1 2.9 2.9 1.1-2.9 1.1-1.1 2.9-1.1-2.9-2.9-1.1 2.9-1.1Z' fill='%236FE6C9'/%3E%3C/svg%3E");
 }
 
 .state-box h2 {
@@ -1243,7 +1252,7 @@ main:focus {
   z-index: 0;
   pointer-events: none;
   opacity: 0;
-  background: radial-gradient(360px circle at var(--mx, 50%) var(--my, 0%), rgba(200, 245, 96, 0.13), transparent 62%);
+  background: radial-gradient(360px circle at var(--mx, 50%) var(--my, 0%), rgba(196, 160, 74, 0.14), transparent 62%);
   transition: opacity 300ms ease;
 }
 
@@ -1274,7 +1283,7 @@ main:focus {
   inset: 0;
   z-index: 1;
   pointer-events: none;
-  background: linear-gradient(180deg, rgba(8, 6, 4, 0.42) 0%, transparent 34%, transparent 58%, rgba(8, 6, 4, 0.72) 100%);
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.5) 0%, transparent 34%, transparent 58%, rgba(0, 0, 0, 0.78) 100%);
 }
 
 .card-thumb:focus-visible {
@@ -1292,8 +1301,8 @@ main:focus {
 }
 
 .card-thumb--fallback {
-  background-image: radial-gradient(circle at 28% 18%, rgba(200, 245, 96, 0.12), transparent 58%),
-    linear-gradient(135deg, var(--surface-2) 0%, #0E0B08 100%);
+  background-image: radial-gradient(circle at 28% 18%, rgba(111, 230, 201, 0.12), transparent 58%),
+    linear-gradient(135deg, var(--surface-2) 0%, #000000 100%);
 }
 
 .card-thumb--fallback::before {
@@ -1306,8 +1315,8 @@ main:focus {
   height: 50px;
   border: 1px solid var(--border-strong);
   border-radius: 50%;
-  background-color: rgba(14, 11, 8, 0.62);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='M5.2 3.1v9.8L13.2 8 5.2 3.1Z' fill='%23B0A392'/%3E%3C/svg%3E");
+  background-color: rgba(0, 0, 0, 0.62);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='M5.2 3.1v9.8L13.2 8 5.2 3.1Z' fill='%23B9AF9C'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: center;
   transform: translate(-50%, -50%);
@@ -1347,7 +1356,7 @@ main:focus {
   left: 10px;
   z-index: 2;
   padding: 5px 10px;
-  border: 1px solid rgba(244, 236, 224, 0.16);
+  border: 1px solid rgba(245, 239, 227, 0.18);
   border-radius: var(--radius-chip);
   font-family: var(--font-mono);
   font-size: 11.5px;
@@ -1359,7 +1368,7 @@ main:focus {
 }
 
 .badge--normal {
-  background-color: rgba(14, 11, 8, 0.76);
+  background-color: rgba(0, 0, 0, 0.78);
   color: var(--text);
 }
 
@@ -1381,9 +1390,9 @@ main:focus {
   bottom: 10px;
   z-index: 2;
   padding: 3px 7px;
-  border: 1px solid rgba(244, 236, 224, 0.12);
+  border: 1px solid rgba(245, 239, 227, 0.14);
   border-radius: 7px;
-  background-color: rgba(8, 6, 4, 0.78);
+  background-color: rgba(0, 0, 0, 0.8);
   color: var(--text);
   font-family: var(--font-mono);
   font-size: 11px;
@@ -1397,10 +1406,10 @@ main:focus {
   right: 10px;
   z-index: 2;
   padding: 4px 8px;
-  border: 1px solid rgba(200, 245, 96, 0.42);
+  border: 1px solid rgba(111, 230, 201, 0.45);
   border-radius: 7px;
-  background-color: rgba(14, 11, 8, 0.72);
-  color: var(--accent);
+  background-color: rgba(0, 0, 0, 0.72);
+  color: var(--spectral);
   font-family: var(--font-mono);
   font-size: 11px;
   font-weight: 700;
@@ -1685,8 +1694,8 @@ main:focus {
 }
 
 .niche-thumb--fallback {
-  background-image: radial-gradient(circle at 28% 18%, rgba(200, 245, 96, 0.12), transparent 58%),
-    linear-gradient(135deg, var(--surface-2) 0%, #0E0B08 100%);
+  background-image: radial-gradient(circle at 28% 18%, rgba(111, 230, 201, 0.12), transparent 58%),
+    linear-gradient(135deg, var(--surface-2) 0%, #000000 100%);
 }
 
 .niche-top .badge {
@@ -1881,12 +1890,17 @@ main:focus {
     gap: 20px;
   }
 
-  .scope {
-    width: min(100%, 190px);
+  .spectre {
+    width: min(100%, 240px);
   }
 
-  .scope-peak {
-    font-size: 22px;
+  .spectre-caption {
+    padding: 7px 11px;
+    border-radius: 12px;
+  }
+
+  .spectre-peak {
+    font-size: 21px;
   }
 
   .console {
@@ -1924,19 +1938,19 @@ main:focus {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
-  .scope {
-    width: min(100%, 240px);
+  .spectre {
+    width: min(100%, 264px);
   }
 }
 
 @media (min-width: 900px) {
   .hero {
-    grid-template-columns: minmax(0, 1fr) minmax(270px, 330px);
+    grid-template-columns: minmax(0, 1fr) minmax(290px, 340px);
     gap: 36px;
   }
 
-  .scope {
-    width: min(100%, 320px);
+  .spectre {
+    width: min(100%, 330px);
     justify-self: end;
   }
 }
@@ -2080,10 +2094,10 @@ main:focus {
 
   .is-booting .hero-title,
   .is-booting .hero-lede,
-  .is-booting .scope,
+  .is-booting .spectre,
   .is-booting .stat,
   .is-booting .console,
-  .brand-sweep,
+  .brand-spark,
   .btn-load .btn-arrow,
   .js-save.is-pop svg,
   .nav-count.is-bump {

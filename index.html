@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Spectrefinder — painel pessoal de vídeos em alta no nicho dark/faceless.">
-  <meta name="theme-color" content="#0E0B08">
+  <meta name="theme-color" content="#000000">
   <title>Spectrefinder — vídeos em alta no nicho dark</title>
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -19,34 +19,30 @@
     <div class="header-inner">
       <a class="brand" href="#/radar">
         <span class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 32 32" width="34" height="34" focusable="false">
-            <circle cx="16" cy="16" r="15" fill="#120E0A" stroke="currentColor" stroke-opacity=".26" stroke-width="1"/>
-            <circle cx="16" cy="16" r="10" fill="none" stroke="currentColor" stroke-opacity=".15" stroke-width="1"/>
-            <circle cx="16" cy="16" r="5" fill="none" stroke="currentColor" stroke-opacity=".2" stroke-width="1"/>
-            <g class="brand-sweep">
-              <path d="M16 16 L16 2.5 A13.5 13.5 0 0 1 27.7 9.25 Z" fill="var(--accent)" fill-opacity=".28"/>
-              <line x1="16" y1="16" x2="16" y2="2.5" stroke="var(--accent)" stroke-width="1.6" stroke-linecap="round"/>
-            </g>
-            <g fill="var(--tier-explosive)">
-              <circle cx="21.6" cy="10.4" r="3.4" fill-opacity=".24"/>
-              <circle cx="21.6" cy="10.4" r="1.6"/>
-              <circle cx="10.2" cy="12.8" r="3" fill-opacity=".2"/>
-              <circle cx="10.2" cy="12.8" r="1.4"/>
-              <circle cx="12.4" cy="23.2" r="3.2" fill-opacity=".2"/>
-              <circle cx="12.4" cy="23.2" r="1.5"/>
-              <circle cx="22.9" cy="21.7" r="3.4" fill-opacity=".24"/>
-              <circle cx="22.9" cy="21.7" r="1.6"/>
-            </g>
-            <circle cx="16" cy="16" r="1.6" fill="var(--text)"/>
+          <svg viewBox="0 0 48 48" width="38" height="38" focusable="false">
+            <defs>
+              <linearGradient id="sf-gold" x1="8" y1="6" x2="40" y2="44" gradientUnits="userSpaceOnUse">
+                <stop offset="0" stop-color="#F3E0A6"/>
+                <stop offset=".45" stop-color="#C9A44C"/>
+                <stop offset="1" stop-color="#8A6A2A"/>
+              </linearGradient>
+              <linearGradient id="sf-wisp" x1="11" y1="38" x2="6" y2="47" gradientUnits="userSpaceOnUse">
+                <stop offset="0" stop-color="#6FE6C9"/>
+                <stop offset="1" stop-color="#6FE6C9" stop-opacity="0"/>
+              </linearGradient>
+            </defs>
+            <path d="M36.6 14.2 C34.2 9.9 29.4 7.4 23.8 7.4 C16.2 7.4 11 11.6 11 17.3 C11 23 15.8 25.1 24 26.9 C32.2 28.7 37 30.8 37 36.3 C37 41.5 32 44.6 23.8 44.6 C17 44.6 11.6 41.6 9 36.6" fill="none" stroke="url(#sf-gold)" stroke-width="5" stroke-linecap="round"/>
+            <path d="M11 39.6 C7.6 41.3 5.9 43.9 6.3 47" fill="none" stroke="url(#sf-wisp)" stroke-width="2" stroke-linecap="round"/>
+            <path class="brand-spark" d="M40.6 5.4 C41 8.9 42.4 10.3 45.9 10.7 C42.4 11.1 41 12.5 40.6 16 C40.2 12.5 38.8 11.1 35.3 10.7 C38.8 10.3 40.2 8.9 40.6 5.4 Z" fill="#6FE6C9"/>
           </svg>
         </span>
         <span class="brand-text">
           <span class="brand-name">Spectrefinder</span>
-          <span class="brand-sub">estação de escuta</span>
+          <span class="brand-sub">vigília espectral</span>
         </span>
       </a>
       <nav class="tabs" aria-label="Navegação principal">
-        <a class="tab" data-route="radar" href="#/radar">Radar</a>
+        <a class="tab" data-route="radar" href="#/radar">Sinais</a>
         <a class="tab" data-route="nichos" href="#/nichos">Nichos</a>
         <a class="tab" data-route="salvos" href="#/salvos">Salvos<span id="saved-count" class="nav-count" hidden></span></a>
       </nav>
@@ -55,17 +51,17 @@
   </header>
 
   <main id="conteudo" tabindex="-1">
-    <section id="view-radar" class="view" aria-label="Radar">
+    <section id="view-radar" class="view" aria-label="Sinais">
       <header class="hero">
         <div class="hero-copy">
           <h1 class="hero-title">O que está <span class="hl">furando a curva</span> lá fora.</h1>
           <p class="hero-lede">Os vídeos do nicho dark/faceless em inglês que mais superaram o próprio canal — matéria-prima para adaptar no Brasil.</p>
         </div>
-        <figure class="scope" id="radar-scope">
-          <canvas id="radar-canvas" class="scope-canvas" aria-hidden="true"></canvas>
-          <figcaption class="scope-caption">
-            <span class="scope-label">Pico de sinal</span>
-            <strong class="scope-peak" id="scope-peak">—</strong>
+        <figure class="spectre" id="spectre-stage">
+          <canvas id="spectre-canvas" class="spectre-canvas" aria-hidden="true"></canvas>
+          <figcaption class="spectre-caption">
+            <span class="spectre-label">Pico de sinal</span>
+            <strong class="spectre-peak" id="spectre-peak">—</strong>
           </figcaption>
         </figure>
       </header>
